@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kokoro Read-Aloud Highlighter",
-  "version": "1.3",
+  "version": "1.4",
   "description": "Highlights the word or sentence being spoken by the local Kokoro TTS server, in place on the page, Speechify-style.",
   "browser_specific_settings": {
     "gecko": {
@@ -9,9 +9,11 @@
       "data_collection_permissions": { "required": ["none"] }
     }
   },
+  "icons": { "16": "icon-16.png", "32": "icon-32.png", "48": "icon-48.png", "128": "icon-128.png" },
   "permissions": ["storage"],
   "host_permissions": ["http://127.0.0.1:5111/*"],
   "action": {
+    "default_icon": { "16": "icon-16.png", "32": "icon-32.png" },
     "default_title": "Kokoro highlight settings",
     "default_popup": "popup.html"
   },
