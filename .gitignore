@@ -40,3 +40,4 @@ calibration.json
 # local scratch
 *.bak
 .claude/
+.amo-upload-uuid
