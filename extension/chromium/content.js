@@ -132,7 +132,9 @@ function holdsFocus() {
   if (!document.hasFocus()) return false;
   let a = document.activeElement;
   for (;;) {
-    const root = a && (chrome.dom?.openOrClosedShadowRoot?.(a) ?? a.shadowRoot);
+    // chrome.dom: Chromium; Element.openOrClosedShadowRoot: Firefox content scripts
+    const root = a && (chrome.dom?.openOrClosedShadowRoot?.(a) ??
+      a.openOrClosedShadowRoot?.() ?? a.shadowRoot);
     if (!root || !root.activeElement) break;
     a = root.activeElement;
   }
