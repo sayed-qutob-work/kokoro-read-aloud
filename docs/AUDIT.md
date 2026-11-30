@@ -5341,6 +5341,54 @@ will also carry the five local commits (URL reading, Tk optional).
 
 ---
 
+### DEPLOYED 2026-11-30: the extension runs in Zen (Firefox), signed by Mozilla as unlisted
+
+**Measured in Zen 1.24b (Firefox 159), Omarchy, as a temporary add-on**
+(`about:debugging`): word highlighting followed the voice on Wikipedia, the
+popup opened, the page's selection colour went off during the read and came
+back after (so `document.adoptedStyleSheets` from a content script works under
+Firefox's Xrays), and `server.log` had **0** `refused` lines: the server
+already let `moz-extension://` origins GET (`EXTENSION_ORIGINS`). PRIMARY
+from Zen matched the page's selection word for word on the first try
+(`read_aloud.log`, `via=wl`, 2428 chars).
+
+**What the port took** (one manifest for both browsers, no second copy):
+- `"background": {"scripts": [...]}` next to `service_worker`. Firefox runs
+  MV3 background code only from `scripts`; Chromium 121+ ignores `scripts`
+  when `service_worker` is present.
+- `holdsFocus()` also tries `Element.openOrClosedShadowRoot()`, Firefox's
+  content-script equivalent of `chrome.dom.openOrClosedShadowRoot`. Syntax
+  checked only; no closed-shadow-root page was tried.
+- `browser_specific_settings.gecko`: ID
+  `kokoro-read-aloud@sayed-qutob-work.github.io` and
+  `data_collection_permissions: {required: ["none"]}`, required for new
+  add-ons since 2025-11-03; it only talks to 127.0.0.1. AMO accepted the key.
+- 1.4: icons (PNG from `linux/kokoro.svg`, Chromium takes no SVG).
+
+`web-ext lint` (10.8.0): 0 errors, 2 expected warnings
+(`service_worker` ignored by Firefox; `chrome.dom.openOrClosedShadowRoot`
+not in Firefox, guarded by `?.`).
+
+**Zen enforces signing.** An unsigned `.xpi` was refused ("could not be
+installed because it has not been verified") although Zen's defaults set
+`xpinstall.signatures.required` to false and the profile does not override
+it. So the pref is ignored, as in Firefox release builds. **Signed as
+unlisted** on the maintainer's AMO account with
+`npx web-ext@10.8.0 sign -s extension/chromium --channel=unlisted`
+(keys in `~/.config/amo-api.env` as `WEB_EXT_API_KEY`/`WEB_EXT_API_SECRET`,
+mode 600, never on the command line); approval took ~2 min each for 1.3 and
+1.4. The signed 1.3 survived a Zen restart and still highlighted. Every
+signed version needs a new `version`; an unlisted add-on does not
+auto-update. `web-ext` leaves `extension/chromium/.amo-upload-uuid`
+(gitignored; no secret in it).
+
+**Not measured:** whether Firefox fills `sender.documentId` in `background.js`.
+If not, the verdict key is `frameId/undefined`: still one frame per tab and
+read, still a word-for-word match, but a frame that navigates mid-read keeps
+its predecessor's verdict. Firefox itself (not Zen) was not tried. **On
+Windows, do not install it in Firefox**: Firefox is highlighted through UIA
+there already, so it would get two highlights.
+
 ## 9. Accepted trade-offs (settled — reopen only with new information)
 
 - **Bottom caption strip — NARROWLY REOPENED 2026-07-22.** "No bottom
