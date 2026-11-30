@@ -57,6 +57,16 @@ reload button in `chrome://extensions`, then reload open tabs. Restarting
 the browser is not enough: it keeps the old background script, and nothing
 highlights.
 
+**In Zen and other Firefox-based browsers** the same folder loads too
+(Zen 1.24b on Omarchy, 2026-11-30). For a quick try, open
+`about:debugging#/runtime/this-firefox`, click "Load Temporary Add-on…" and
+pick `extension/chromium/manifest.json`; it is gone when the browser
+restarts. A permanent install needs a copy signed by Mozilla: Zen refuses an
+unsigned `.xpi` even though its `xpinstall.signatures.required` is off.
+Install a signed `.xpi` from `about:addons`, gear menu, "Install Add-on From
+File…". On Windows, leave it out of Firefox: Firefox is already highlighted
+through UI Automation, and it would get two highlights.
+
 Its toolbar button opens its settings (pin it from the puzzle-piece menu to
 keep it in view): highlight the **word**, the **sentence**, or **both**, the
 **colour**, its **strength** and its **size**. A preview shows the result,
@@ -64,7 +74,7 @@ and changes apply to open pages at once, mid-read too. While a read is on,
 the page's own selection colour is turned off so the highlight shows; the
 selection comes back when the read ends.
 
-Apart from this extension in Chromium, there is no in-place highlighter on
+Apart from this extension in Chromium and Zen, there is no in-place highlighter on
 Linux. UI Automation is a Windows API and Wayland has no equivalent, so other
 Linux apps have the caption strip only.
 
