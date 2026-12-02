@@ -5503,6 +5503,54 @@ selection. RapidOCR PP-OCRv5 on this desktop:
 - It was not built, because kitty and the extension cover where the user
   reads. **Obsidian is the open case.**
 
+### CHANGED 2026-12-02: kitty's highlight colour is the user's choice
+
+**The user tried the sentence and word marks live: they apply and work.**
+But they found the colours poor, "especially with this theme". The colours
+came from the theme:
+- the word in the theme's selection colours;
+- the "text" style in `color11`;
+- the band at 16% of the foreground.
+
+In the theme in use, the selection background is its foreground grey
+(`#c8c8c8`) and `color11` is pink, so the word was a solid grey block.
+
+**Now one colour and a strength, the extension's model** (`paint.js`):
+- `terminal_color`: any `#rrggbb`, default `#3d5afe`.
+- `terminal_strength`: 10–70 %, default 35.
+- The word gets the colour laid over the background at the strength. The
+  sentence gets it at 45% of the strength, and in "both" the word is laid
+  over the sentence's band. kitty has no transparency, so `palette()` mixes
+  the layers.
+- The letters keep whichever of the theme's foreground and background has
+  the higher WCAG contrast on the result, so strong light colours get dark
+  text.
+- In the "text" style the word's letters are the colour itself, and the
+  contrast is the user's to pick.
+- The theme only supplies the background and foreground.
+
+**A change applies mid-read.** The helper checks `settings.json`'s mtime on
+each poll and re-applies the colours and the mode, so a colour can be tuned
+during a long read. Verified:
+- unit tests for the colour layering and the contrast choice;
+- the widget's IPC `highlightColor`/`highlightStrength` wrote
+  `settings.json`.
+
+Not yet seen in kitty.
+
+**The widget.** Kitty's settings fold under one line, "Highlight in kitty ·
+<mode>" with a dot of the colour, so the closed panel is shorter than with
+the two menus. Opened, it shows:
+- the two menus;
+- seven swatches (Blue, Purple, Pink, Orange, Yellow, Green, Teal);
+- a colour set by hand, shown as an extra "Custom" swatch;
+- the strength slider.
+
+Keyboard rows: 3 is the line (Enter opens it), then 4 the menus, 5 the
+swatches and 6 the strength (Left/Right). Rows 4–6 are skipped while the
+line is closed. The QML loaded with no error; the opened view has not been
+looked at on screen.
+
 ### FIXED 2026-12-03 (not released): text could take minutes of CPU before it was read
 
 **The finding** (HANCORE-linux, #14997, 2026-12-03 18:48 UTC, reviewing

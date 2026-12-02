@@ -42,7 +42,9 @@ shipped defaults.
 | `output_device` | `null` follows the system default |
 | `caption_*` | The [caption strip](#caption-strip) |
 | `terminal_highlight` | What kitty highlights during a read: `both` (the sentence, and the word in it), `word`, `sentence` or `off`. See [Highlighting in kitty](#highlighting-in-kitty) |
-| `terminal_style` | How the word shows in kitty: `background` (the theme's selection colours) or `text` (a bright text colour) |
+| `terminal_style` | How the word shows in kitty: `background` (a box of the colour) or `text` (letters in the colour) |
+| `terminal_color` | The highlight colour in kitty, any `#rrggbb`. Default `#3d5afe`, the extension's blue |
+| `terminal_strength` | How much of the colour is laid over the background, 10 to 70 (%). Default 35 |
 
 ## Voices
 
@@ -144,13 +146,24 @@ lists, because Hyprland has no primary monitor. Pick a connector such as
 On Linux, a read started while a kitty window has the focus is highlighted in
 that window, in place: Claude Code, or anything else running in kitty. kitty
 recolours the characters itself, so the highlight stays on the text when it
-scrolls. The sentence being read gets a quiet band. The word gets the theme's
-selection colours or, with the word style "Coloured text", a bright text
-colour. Both come from the window's own theme.
+scrolls.
 
-Choose what is highlighted in the Omarchy bar panel, with
-`kokoroctl set terminal_highlight=word terminal_style=text`, or in
-`settings.json`. A change applies from the next read.
+Both use one colour, drawn the way the browser extension draws it. The word
+gets the colour laid over the background at the strength you choose. The
+sentence gets it at a bit under half that strength. The letters keep
+whichever of your theme's two colours reads better on top. With the word
+style "Coloured text", the word's letters take the colour instead.
+
+Choose them in the Omarchy bar panel, under "Highlight in kitty", or with
+kokoroctl:
+
+```
+kokoroctl set terminal_highlight=both terminal_style=background terminal_color=#3d5afe terminal_strength=35
+```
+
+You can also set them in `settings.json`. Any `#rrggbb` colour works: the
+panel offers seven, and shows one set by hand as "Custom". A change shows
+at once, even in the middle of a read.
 
 It needs kitty's remote control on a socket. Omarchy turns it on for every
 kitty. Elsewhere, add the two lines Omarchy uses to `kitty.conf` and restart

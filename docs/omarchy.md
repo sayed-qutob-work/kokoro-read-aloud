@@ -49,11 +49,17 @@ and the panel offers setup instead of the controls below.
 - **Output.** The system default, which you pick in Omarchy's audio panel.
   Kokoro follows a change there, even in the middle of a read. To send it to
   one specific device instead, use More settings.
-- **Highlight in kitty** and **Word style.** What kitty highlights while it
-  reads (the sentence and the word, only the word, only the sentence, or
-  nothing) and how the word shows. They apply from the next read; see
-  [settings.md](settings.md#highlighting-in-kitty). Word style is greyed out
-  when no word is highlighted.
+- **Highlight in kitty.** One line that shows what kitty highlights and in
+  which colour. Click it to choose:
+  - what is highlighted: the sentence and the word, only the word, only the
+    sentence, or nothing;
+  - the word style: a box, or coloured letters;
+  - the colour, from seven swatches;
+  - how strong the colour is.
+
+  A change shows at once, even in the middle of a read. Any other colour can
+  be set with `kokoroctl`; see
+  [settings.md](settings.md#highlighting-in-kitty).
 - **Actions:**
   - stop reading;
   - read the clipboard;
