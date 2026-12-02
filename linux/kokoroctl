@@ -17,6 +17,9 @@ Usage:  kokoroctl <command>
   set voice=NAME speed=X [--no-save]
                        change them live and save them; --no-save is for a
                        slider that is still being dragged
+  set terminal_highlight=both|word|sentence|off terminal_style=background|text
+                       how kitty highlights a read (linux/kitty_highlight.py);
+                       saved, used from the next read
   sample               read a sample sentence with the current settings
   log [setup]          follow server.log (or setup.log) in a terminal
   setup [--cpu|--cuda] [--background]
@@ -397,7 +400,8 @@ def settings_json(live=None):
     kokoro_settings', the same the Tk panel uses."""
     if live is None:
         live = api("/config")
-    src = live if live else ks.load_settings()
+    saved = ks.load_settings()
+    src = live if live else saved
     model = float(src.get("model_speed") or ks.DEFAULTS["model_speed"])
     playback = float(src.get("playback_speed") or ks.DEFAULTS["playback_speed"])
     speed = round(model * playback, 2)
@@ -418,15 +422,25 @@ def settings_json(live=None):
         # even mid-read (AUDIT 2026-10-18)
         "output": {"device": src.get("output_device"),
                    "name": live.get("output_device_name") if live else None},
+        # kitty's highlighting: saved only, the server never has them
+        "terminal_highlight": saved["terminal_highlight"],
+        "terminal_style": saved["terminal_style"],
+        "terminal_highlights": [{"value": v, "label": l} for v, l in ks.TERMINAL_HIGHLIGHTS],
+        "terminal_styles": [{"value": v, "label": l} for v, l in ks.TERMINAL_STYLES],
     }
 
 
 def set_settings(args):
     """`set voice=NAME speed=X [--no-save]`: validate, apply live, save.
     Speed is the effective speed, split into model and playback the way the
-    Tk panel does, keeping the current model_speed. Returns settings_json."""
+    Tk panel does, keeping the current model_speed. terminal_highlight and
+    terminal_style are only saved: kitty_highlight.py reads them at the
+    start of each read. Returns settings_json."""
     save = "--no-save" not in args
     changes = {}
+    saved_only = {}
+    choices = {"terminal_highlight": ks.TERMINAL_HIGHLIGHTS,
+               "terminal_style": ks.TERMINAL_STYLES}
     for a in (a for a in args if a != "--no-save"):
         key, sep, val = a.partition("=")
         if not sep:
@@ -442,10 +456,16 @@ def set_settings(args):
             except ValueError:
                 raise ValueError(f"speed must be a number, got {val!r}") from None
             changes["speed"] = max(ks.SPEED_MIN, min(ks.SPEED_MAX, speed))
+        elif key in choices:
+            allowed = [v for v, _ in choices[key]]
+            if val not in allowed:
+                raise ValueError(f"{key} must be one of: " + " ".join(allowed))
+            saved_only[key] = val
         else:
-            raise ValueError(f"cannot set {key!r} here: voice and speed can be; "
-                             "the rest is in the settings panel (kokoroctl settings)")
-    if not changes:
+            raise ValueError(f"cannot set {key!r} here: voice, speed, terminal_highlight "
+                             "and terminal_style can be; the rest is in the settings "
+                             "panel (kokoroctl settings)")
+    if not changes and not saved_only:
         raise ValueError("nothing to set: give voice=NAME and/or speed=X")
     live = api("/config")
     saved = ks.load_settings()
@@ -457,10 +477,11 @@ def set_settings(args):
         model, playback = ks.split(changes["speed"], current)
         payload["model_speed"] = round(model, 3)
         payload["playback_speed"] = round(playback, 3)
-    if live is not None:
+    if live is not None and payload:
         live = api("/config", payload=payload) or live
     if save:
         saved.update(payload)
+        saved.update(saved_only)
         if not ks.save_settings(saved):
             raise OSError(f"could not write {paths.SETTINGS}")
     return settings_json(live)

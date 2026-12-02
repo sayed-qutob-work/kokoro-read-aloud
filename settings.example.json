@@ -9,5 +9,7 @@
   "caption_layout": "teleprompter",
   "caption_position": "bottom",
   "caption_monitor": "primary",
-  "caption_scroll": "continuous"
+  "caption_scroll": "continuous",
+  "terminal_highlight": "both",
+  "terminal_style": "background"
 }

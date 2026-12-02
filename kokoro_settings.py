@@ -83,7 +83,16 @@ DEFAULTS = {
     "caption_position": "bottom",
     "caption_monitor": "primary",   # or a connector name, e.g. "DP-1"
     "caption_scroll": "continuous",  # continuous | line | off
+    # in-place highlighting in kitty (linux/kitty_highlight.py). Read at the
+    # start of every read, never by the server.
+    "terminal_highlight": "both",       # both | word | sentence | off
+    "terminal_style": "background",     # background | text: how the word shows
 }
+
+# Their choices, labelled for the bar widget (value, label).
+TERMINAL_HIGHLIGHTS = [("both", "Sentence and word"), ("word", "Word"),
+                       ("sentence", "Sentence"), ("off", "Off")]
+TERMINAL_STYLES = [("background", "Background"), ("text", "Coloured text")]
 
 SAMPLE = ("This is how the reading voice sounds at the speed you just chose. "
           "If it stutters or pauses in the middle, the speed is set higher "
