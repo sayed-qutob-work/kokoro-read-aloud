@@ -54,8 +54,10 @@ The details behind each of these are in
   sound, not for speed. Paradee's sound quality is slightly lower, most
   noticeably on headphones, but on an i5-12400F it starts speaking as fast as
   the GPU does ([measurements](docs/how-it-works.md#cpu-or-gpu)).
-- **On Linux, in-place highlighting only in Chromium and Zen,** through the
-  bundled extension. Other apps have the caption strip.
+- **On Linux, in-place highlighting only in Chromium, Zen and kitty:** the
+  browsers through the bundled extension, kitty (Claude Code included)
+  through its own marks ([details](docs/settings.md#highlighting-in-kitty)).
+  Other apps, such as Obsidian, have the caption strip.
 
 | Platform | Tested |
 |---|---|

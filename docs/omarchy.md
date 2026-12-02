@@ -34,7 +34,7 @@ and the panel offers setup instead of the controls below.
   a small copy of Kokoro: no VRAM, just as quick, four voices, and slightly
   lower sound quality.
 - **Kokoro's share of the GPU's memory,** next to every other process, plus
-  the RAM it holds.
+  the RAM it holds and how long it has been running.
 - **The sentence being read,** with the part already spoken shown brighter.
 - **Voice.** All 28 English voices, grouped by accent and gender, applied
   and saved as soon as you pick one. On the CPU, only Paradee's four:
@@ -49,6 +49,11 @@ and the panel offers setup instead of the controls below.
 - **Output.** The system default, which you pick in Omarchy's audio panel.
   Kokoro follows a change there, even in the middle of a read. To send it to
   one specific device instead, use More settings.
+- **Highlight in kitty** and **Word style.** What kitty highlights while it
+  reads (the sentence and the word, only the word, only the sentence, or
+  nothing) and how the word shows. They apply from the next read; see
+  [settings.md](settings.md#highlighting-in-kitty). Word style is greyed out
+  when no word is highlighted.
 - **Actions:**
   - stop reading;
   - read the clipboard;

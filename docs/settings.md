@@ -41,6 +41,8 @@ shipped defaults.
 | `first_chunk_audio` | Seconds of audio in the opening chunk. Lower starts faster but sounds choppier |
 | `output_device` | `null` follows the system default |
 | `caption_*` | The [caption strip](#caption-strip) |
+| `terminal_highlight` | What kitty highlights during a read: `both` (the sentence, and the word in it), `word`, `sentence` or `off`. See [Highlighting in kitty](#highlighting-in-kitty) |
+| `terminal_style` | How the word shows in kitty: `background` (the theme's selection colours) or `text` (a bright text colour) |
 
 ## Voices
 
@@ -136,6 +138,31 @@ Settings panel does that for you when you save.
 **On Hyprland, "Primary monitor"** means the first monitor `hyprctl monitors`
 lists, because Hyprland has no primary monitor. Pick a connector such as
 `DP-3` to be explicit.
+
+## Highlighting in kitty
+
+On Linux, a read started while a kitty window has the focus is highlighted in
+that window, in place: Claude Code, or anything else running in kitty. kitty
+recolours the characters itself, so the highlight stays on the text when it
+scrolls. The sentence being read gets a quiet band. The word gets the theme's
+selection colours or, with the word style "Coloured text", a bright text
+colour. Both come from the window's own theme.
+
+Choose what is highlighted in the Omarchy bar panel, with
+`kokoroctl set terminal_highlight=word terminal_style=text`, or in
+`settings.json`. A change applies from the next read.
+
+It needs kitty's remote control on a socket. Omarchy turns it on for every
+kitty. Elsewhere, add the two lines Omarchy uses to `kitty.conf` and restart
+kitty:
+
+```
+allow_remote_control socket-only
+listen_on unix:${XDG_RUNTIME_DIR}/kitty-{kitty_pid}
+```
+
+If the same paragraph is on screen twice when a read starts, nothing is
+highlighted: Kokoro cannot tell which copy you selected, so it does not guess.
 
 ## Changing settings over HTTP
 

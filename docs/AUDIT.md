@@ -5389,6 +5389,120 @@ its predecessor's verdict. Firefox itself (not Zen) was not tried. **On
 Windows, do not install it in Firefox**: Firefox is highlighted through UIA
 there already, so it would get two highlights.
 
+### DEPLOYED 2026-12-02: in-place highlighting in kitty (Claude Code), the sentence and the word
+
+**Why kitty.** The user reads about 99% of the time in a terminal (Claude
+Code) or in Zen. Zen has had the extension since 2026-11-30. For the
+terminal, kitty's *marks* recolour the characters themselves:
+`kitten @ create-marker regex 1 PAT 2 PAT …` matches each pattern line by
+line and paints every match with `markN_foreground`/`markN_background`. kitty
+draws the marks in the same pass as the text, so they cannot lag or drift
+off it.
+
+**Measured (i5-12400F + RTX 4060 Ti desktop, Omarchy, kitty, Claude Code):**
+- A `create-marker` round trip takes 14 ms. A whole per-word update
+  (`get-text`, locate, mark) takes about 44 ms.
+- The user ran the prototype in Claude Code. Every word was highlighted
+  correctly, with no lag, and the highlight stayed on the right words
+  through a scroll.
+- **The first prototype followed the text, and that was wrong.** Claude Code
+  runs in kitty's alternate screen and scrolls by redrawing, so kitty keeps
+  no history of what scrolled away. After a scroll, a copy of the same words
+  higher up was the only match on screen, and it got the highlight
+  (user-reported).
+  - The fix follows position instead. Each line with letters in it votes for
+    the offset that lines the old screen up with the new one, and the shift
+    needs 3 or more votes and a strict winner.
+  - A word is then accepted only near the line of the last word found, moved
+    by that shift, with a few lines of slack ahead for the read moving on.
+  - The user confirmed the fix.
+- **Not tried live yet:** the sentence band, the two word styles and the
+  widget's menus. They were written after the user's test, and kitty was
+  closed by then.
+
+**How it runs.**
+- `read_aloud.sh` starts `linux/kitty_highlight.py` (system python3, stdlib,
+  detached) after every `/speak` that queued something, if kitty is running.
+- It exits unless `terminal_highlight` is not `off` and a kitty window has
+  the focus. kitty's `is_focused` is false while another app has the focus,
+  so a read in Zen starts nothing.
+- The socket is `KITTY_LISTEN_ON`, read from the environment of kitty's
+  children in `/proc`. Omarchy's `/etc/xdg/kitty/kitty.conf` sets
+  `allow_remote_control socket-only` and a `listen_on` per kitty.
+- It polls `/now` every 30 ms. It maps the spoken words to the selection's
+  words the way the extension's `mapChunk` does, and re-locates on each new
+  word and every 0.25 s, to follow a scroll.
+- It stops when the read ends (3 idle polls), when another read starts
+  (`utt`), when a newer copy of itself starts (pidfile), or after 25 words
+  never found. Its marks go with it.
+- Its log, `kitty-highlight.log`, holds counts only, never text.
+
+**One match only.** A mark is a regex, and kitty marks every match. Each
+pattern is the target text with literal context on both sides, grown from 4
+to 200 characters until it matches one place in the window's whole text.
+The context is fixed-width, so Python's `re` (which kitty compiles marks
+with) accepts the lookbehind. A row that appears twice identically gets no
+pattern and no mark.
+
+**Sentences.**
+- They are split on the selected text (`/utterance`), not on the screen:
+  - after `.!?…` plus any closing quotes and a space;
+  - at a blank line;
+  - before a list item or a heading.
+- A lone line break never ends one, because a copy from a terminal breaks at
+  every row. `paint.js`'s title and initial exceptions apply.
+- The sentence's span on screen is found by walking out from the word's
+  token, matching the selection's words one at a time.
+
+**Colours** are set per read with `set-colors`, from the window's
+`get-colors`:
+- the sentence band: 16% of the foreground over the background;
+- the word, style "background": `selection_foreground`/`selection_background`;
+- the word, style "text": `color11` (else `color3`) over the band.
+
+**Known limits:**
+- A paragraph fully on screen twice when a read starts gets no highlight. It
+  is a tie, and the helper never guesses.
+- It works in kitty only. With another terminal focused it exits.
+- `get-text --extent all` reads the whole scrollback on every update. That is
+  cheap in Claude Code, which has none. It is unmeasured with a long shell
+  scrollback, and a `shortcut:` comment marks it.
+
+**The widget.**
+- A row of two menus under the speed:
+  - "Highlight in kitty": Sentence and word / Word / Sentence / Off.
+  - "Word style": Background / Coloured text, greyed out unless a word is
+    highlighted.
+- They go through `kokoroctl set terminal_highlight=… terminal_style=…`,
+  which only saves. The server never sees these keys.
+- To keep the panel's height, the "Up" row moved into the Kokoro memory line
+  ("… · up 3 h").
+- Verified: after the shell restart the QML loaded with no error of its own,
+  and the IPC call `highlight both` wrote both keys to `settings.json`. Not
+  yet looked at on screen.
+
+**`install-omarchy.sh` follows a link.** On this desktop the plugin folder
+is a link into the user's dotfiles repo. The script's `rm -rf DEST` and
+`mv STAGE DEST` would have replaced the link with a plain folder, so it now
+resolves the link and deploys into the folder it names. Verified: the link
+survived the deploy.
+
+**The OCR route: researched first, deferred, not rejected.** For apps with
+no text interface (Obsidian), the plan was OCR of the screen around the
+selection. RapidOCR PP-OCRv5 on this desktop:
+
+| 1600×900 frame | GPU | CPU |
+|---|---|---|
+| Detection | 54 ms | 589 ms |
+| Detection + recognition | 160 ms | 1980 ms |
+| Word boxes | +17 ms | — |
+
+- An 800×450 crop: detection took 35 ms on the GPU and 394 ms on the CPU.
+- Word boxes from the recogniser's character positions put the right word
+  under 612 of 612 synthetic words.
+- It was not built, because kitty and the extension cover where the user
+  reads. **Obsidian is the open case.**
+
 ### FIXED 2026-12-03 (not released): text could take minutes of CPU before it was read
 
 **The finding** (HANCORE-linux, #14997, 2026-12-03 18:48 UTC, reviewing

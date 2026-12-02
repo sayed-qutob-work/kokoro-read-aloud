@@ -11,7 +11,7 @@
 - [Changes to the server or the widget don't show up](#changes-to-the-server-or-the-widget-dont-show-up)
 - [A script of your own gets "refused"](#a-script-of-your-own-gets-refused)
 - [The Chromium extension highlights nothing after an update](#the-chromium-extension-highlights-nothing-after-an-update)
-- [Highlighting is wrong or missing (Windows)](#highlighting-is-wrong-or-missing)
+- [Highlighting is wrong or missing](#highlighting-is-wrong-or-missing)
 - [Reporting a bug](#reporting-a-bug)
 
 ## The logs
@@ -29,6 +29,7 @@ covers the current run.
 | `setup.log` (Linux) | The last setup started from the bar panel or with `--background`; `kokoroctl log setup` opens it |
 | `overlay.log`, `overlay.err` | The caption strip |
 | `highlighter.log`, `highlighter.err` (Windows) | The in-place highlighter. `highlighter.err` is empty when it is healthy |
+| `kitty-highlight.log` (Linux) | The kitty highlighting: for each read, how many spoken words it marked. Never the text |
 
 ## Reads stall or stutter partway through
 
@@ -167,10 +168,17 @@ and click again; nothing needs restarting.
 
 ## Highlighting is wrong or missing
 
-**On Linux,** only the Chromium extension highlights, and only in the page
+**On Linux,** the extension highlights in Chromium and Zen, only in the page
 whose selection is being read. After updating the repo, press its reload
 button in `chrome://extensions` and reload the tab: restarting the browser
 is not enough ([details](windows.md#in-place-highlighting)).
+
+**In kitty,** read `kitty-highlight.log`. "never found" means the text read
+was not on screen in the kitty window that had the focus. No line at all for
+a read means it never started: the setting is Off, no kitty window had the
+focus, or kitty's remote control is off
+([settings.md](settings.md#highlighting-in-kitty)). A paragraph on screen
+twice when the read starts gets no highlight, by design.
 
 **On Windows,** check the table in
 [windows.md](windows.md#in-place-highlighting) first. The Windows

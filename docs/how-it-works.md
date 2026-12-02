@@ -19,6 +19,7 @@ record, with the reasoning and the dead ends, is in [AUDIT.md](AUDIT.md).
 | `read_aloud.ahk` | Windows | AutoHotkey v2 hotkeys. Copies the selection, saving and restoring the clipboard, and sends it to the server |
 | `read_aloud.sh` | Linux | The same hotkeys, bound through GNOME or Hyprland. Reads the PRIMARY selection, so it never touches the clipboard |
 | `highlighter.py` | Windows | Tints the spoken word in the source app, using UI Automation and a click-through layered window |
+| `linux/kitty_highlight.py` | Linux | Highlights the sentence and the word in kitty, in place, with kitty's own marks. `read_aloud.sh` starts it for each read |
 | `overlay.py` | both | The caption strip. Polls `/now` and shows the sentence being read |
 | `tray.py` | both | The Settings panel. Windows also gets a tray icon (`tray_win32.py`) |
 | `english_g2p.py` | both | Turns text into Kokoro's phonemes for Paradee without PyTorch: Kokoro's own pipeline code, minus the `kokoro` package |
