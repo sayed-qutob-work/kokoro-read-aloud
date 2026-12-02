@@ -48,10 +48,12 @@ Panel {
     { key: "log", label: "Server log", icon: 0xF018D }            // md-console
   ]
   readonly property int actionRows: Math.ceil(actions.length / 2)
-  // keyboard rows: 0 the mode selector, 1 voice, 2 speed, then the actions
+  // keyboard rows: 0 the mode selector, 1 voice, 2 speed, 3 kitty's
+  // highlighting (two menus), then the actions
   readonly property int voiceRow: 1
   readonly property int speedRow: 2
-  readonly property int firstActionRow: 3
+  readonly property int highlightRow: 3
+  readonly property int firstActionRow: 4
   readonly property bool settingsShown: kokoro.settingsInfo !== null && !kokoro.showSetup
 
   readonly property var readingPhrases: [
@@ -107,13 +109,14 @@ Panel {
     else if (key === "log") { kokoro.openLog(); root.close() }
   }
 
-  // ---- keyboard cursor: row 0 is the mode selector, then voice and speed,
-  // then the action grid. Left/Right on the speed row change it by one step,
+  // ---- keyboard cursor: row 0 is the mode selector, then voice, speed and
+  // highlighting, then the action grid. Left/Right on the speed row change it by one step,
   // like the volume rows of Omarchy's audio panel.
 
   function rowLength(r) {
     if (r === 0) return modes.length
     if (r === voiceRow || r === speedRow) return 1
+    if (r === highlightRow) return 2
     return Math.min(2, actions.length - (r - firstActionRow) * 2)
   }
 
@@ -122,7 +125,7 @@ Panel {
     if (dy !== 0) {
       var next = Math.max(0, Math.min(firstActionRow + actionRows - 1, cursorRow + dy))
       // the settings rows are skipped until there is something to show
-      if (!settingsShown && (next === voiceRow || next === speedRow))
+      if (!settingsShown && (next === voiceRow || next === speedRow || next === highlightRow))
         next = dy > 0 ? firstActionRow : 0
       if (next !== cursorRow) {
         // keep the same horizontal position across a 3-wide and a 2-wide row
@@ -145,6 +148,10 @@ Panel {
     if (cursorRow === 0) kokoro.setMode(modes[cursorCol].key)
     else if (cursorRow === voiceRow) voiceDropdown.open()
     else if (cursorRow === speedRow) kokoro.playSample()
+    else if (cursorRow === highlightRow) {
+      if (cursorCol === 0) highlightDropdown.open()
+      else if (styleDropdown.enabled) styleDropdown.open()
+    }
     else runAction(actions[(cursorRow - firstActionRow) * 2 + cursorCol].key)
   }
 
@@ -207,6 +214,9 @@ Panel {
     function voice(name: string): string { kokoro.setVoice(name); return "ok" }
     function speed(value: real): string { kokoro.setSpeed(value, true); return "ok" }
     function sample(): string { kokoro.playSample(); return "ok" }
+    // the two highlighting menus: both|word|sentence|off, background|text
+    function highlight(mode: string): string { kokoro.setTerminalHighlight(mode); return "ok" }
+    function wordStyle(style: string): string { kokoro.setTerminalStyle(style); return "ok" }
     function status(): string { return kokoro.tooltip }
     function setup(): string { kokoro.runSetup(""); return "ok" }
     function setupCpu(): string { kokoro.runSetup("cpu"); return "ok" }
@@ -685,7 +695,9 @@ Panel {
                   var vram = kokoro.mode === "gpu"
                     ? (kokoro.vramMib > 0 ? kokoro.gb(kokoro.vramMib) + " VRAM" : "loading")
                     : "no VRAM"
-                  return ram ? vram + " · " + ram : vram
+                  var up = kokoro.config !== null && kokoro.uptime > 0
+                    ? "up " + root.uptimeText(kokoro.uptime) : ""
+                  return [vram, ram, up].filter(function(x) { return x !== "" }).join(" · ")
                 }
               }
               InfoPair {
@@ -793,6 +805,44 @@ Panel {
                 }
               }
 
+              // kitty highlights the read in place (linux/kitty_highlight.py);
+              // saved by kokoroctl set, used from the next read. Zen's is set
+              // in the extension's own popup.
+              Row {
+                id: highlightMenus
+                width: parent.width
+                spacing: Style.space(8)
+                readonly property real cellWidth: (width - spacing) / 2
+                readonly property string mode: String(settingsRows.info.terminal_highlight || "both")
+
+                Dropdown {
+                  id: highlightDropdown
+                  width: highlightMenus.cellWidth
+                  label: "Highlight in kitty"
+                  fontFamily: root.fontFamily
+                  options: settingsRows.info.terminal_highlights || []
+                  value: highlightMenus.mode
+                  hasCursor: root.cursorActive && root.cursorRow === root.highlightRow && root.cursorCol === 0
+                  onChanged: function(v) { kokoro.setTerminalHighlight(v) }
+                  onHovered: function(h) { if (h) root.hoverCursor(root.highlightRow, 0) }
+                }
+
+                Dropdown {
+                  id: styleDropdown
+                  width: highlightMenus.cellWidth
+                  label: "Word style"
+                  fontFamily: root.fontFamily
+                  options: settingsRows.info.terminal_styles || []
+                  value: String(settingsRows.info.terminal_style || "background")
+                  // the style is the word's: nothing to choose without one
+                  enabled: highlightMenus.mode === "both" || highlightMenus.mode === "word"
+                  opacity: enabled ? 1.0 : 0.4
+                  hasCursor: root.cursorActive && root.cursorRow === root.highlightRow && root.cursorCol === 1
+                  onChanged: function(v) { kokoro.setTerminalStyle(v) }
+                  onHovered: function(h) { if (h) root.hoverCursor(root.highlightRow, 1) }
+                }
+              }
+
               Column {
                 width: parent.width
                 spacing: Style.spacing.labelGap
@@ -818,11 +868,6 @@ Panel {
                     font.pixelSize: Style.font.caption
                     elide: Text.ElideRight
                   }
-                }
-                InfoPair {
-                  visible: kokoro.config !== null
-                  label: "Up"
-                  value: root.uptimeText(kokoro.uptime)
                 }
               }
             }

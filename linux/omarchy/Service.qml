@@ -284,6 +284,9 @@ Item {
   property bool speedDragging: false
 
   function setVoice(name) { queueSet(["voice=" + name]) }
+  // kitty's highlighting: saved for the next read, nothing live to change
+  function setTerminalHighlight(mode) { queueSet(["terminal_highlight=" + mode]) }
+  function setTerminalStyle(style) { queueSet(["terminal_style=" + style]) }
 
   // While dragging: apply live only (--no-save). On release: apply and save.
   function setSpeed(value, save) {
