@@ -244,6 +244,13 @@ if [[ $(jq -r '.atoms // empty' <<<"$resp" 2>/dev/null) == 0 ]]; then
   exit 0
 fi
 
+# In-place highlighting in kitty (linux/kitty_highlight.py, AUDIT 2026-12-02).
+# It exits at once unless a kitty window has the focus; nothing waits on it.
+if command -v kitten >/dev/null && pgrep -xu "$UID" kitty >/dev/null; then
+  setsid -f /usr/bin/python3 -B "$HERE/linux/kitty_highlight.py" "$SERVER" \
+    </dev/null >/dev/null 2>&1
+fi
+
 # Remember what we spoke, so the next selection read can tell a stale PRIMARY
 # (same text again) from a fresh one.
 if mkdir -p "$STATE" 2>/dev/null; then
