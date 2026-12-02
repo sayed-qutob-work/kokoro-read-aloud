@@ -9,6 +9,7 @@ Stdlib only and no Tk: kokoroctl imports it on the system Python.
 
 import json
 import os
+import re
 
 import paths
 
@@ -87,12 +88,53 @@ DEFAULTS = {
     # start of every read, never by the server.
     "terminal_highlight": "both",       # both | word | sentence | off
     "terminal_style": "background",     # background | text: how the word shows
+    "terminal_color": "#3d5afe",        # any #rrggbb; the extension's default
+    "terminal_strength": 35,            # % of the colour laid over the background
 }
 
 # Their choices, labelled for the bar widget (value, label).
 TERMINAL_HIGHLIGHTS = [("both", "Sentence and word"), ("word", "Word"),
                        ("sentence", "Sentence"), ("off", "Off")]
 TERMINAL_STYLES = [("background", "Background"), ("text", "Coloured text")]
+# The widget's swatches. Any other #rrggbb works too (kokoroctl set).
+TERMINAL_COLORS = [("#3d5afe", "Blue"), ("#7c4dff", "Purple"), ("#ff4081", "Pink"),
+                   ("#ff9100", "Orange"), ("#ffd400", "Yellow"), ("#00c853", "Green"),
+                   ("#00bfa5", "Teal")]
+TERMINAL_STRENGTH = (10, 70, 5)         # min, max, step: the extension's range
+
+
+def check_terminal(key, val):
+    """A terminal_* setting made valid, or ValueError saying what is
+    allowed. settings.json is hand-editable, so the highlighter checks too."""
+    if key in ("terminal_highlight", "terminal_style"):
+        allowed = [v for v, _ in (TERMINAL_HIGHLIGHTS if key == "terminal_highlight"
+                                  else TERMINAL_STYLES)]
+        if val not in allowed:
+            raise ValueError(f"{key} must be one of: " + " ".join(allowed))
+        return val
+    if key == "terminal_color":
+        if not (isinstance(val, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", val)):
+            raise ValueError(f"terminal_color must be #rrggbb, e.g. #3d5afe, got {val!r}")
+        return val.lower()
+    if key == "terminal_strength":
+        lo, hi, _ = TERMINAL_STRENGTH
+        try:
+            return max(lo, min(hi, round(float(val))))
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f"terminal_strength must be a number from {lo} to {hi}, "
+                             f"got {val!r}") from None
+    raise KeyError(key)
+
+
+def terminal_settings(d):
+    """The four terminal_* settings of `d`, each valid (a bad one is its default)."""
+    out = {}
+    for key in ("terminal_highlight", "terminal_style", "terminal_color", "terminal_strength"):
+        try:
+            out[key] = check_terminal(key, d.get(key, DEFAULTS[key]))
+        except ValueError:
+            out[key] = DEFAULTS[key]
+    return out
 
 SAMPLE = ("This is how the reading voice sounds at the speed you just chose. "
           "If it stutters or pauses in the middle, the speed is set higher "

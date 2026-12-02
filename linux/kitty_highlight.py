@@ -55,6 +55,7 @@ POLL = 0.03          # s between /now polls while reading
 RECHECK = 0.25       # s: re-find the current word this often, to follow a scroll
 START_WAIT = 10.0    # s for the read to start sounding (a cold server is slow)
 GIVE_UP = 25         # words never found: the read is not in this window
+SENTENCE_SHARE = 0.45   # the sentence at 45% of the word's strength, as paint.js
 
 WORD = re.compile(r"[^\W_][\w'’-]*")    # paint.js's WORD, so both agree on words
 LETTERS = re.compile(r"[A-Za-z]{3}")
@@ -279,23 +280,35 @@ class Kitty:
             raise OSError(r.stderr.strip()[:200] or "get-text failed")
         return re.split(r"\r\n?|\n", r.stdout)
 
-    def colours(self, mode, style):
-        """Mark colours from the window's own theme. The sentence is a quiet
-        band; the word is the theme's selection colours (background) or a
-        bright text colour over the band (text)."""
+    def theme(self):
+        """The window's own colours, as get-colors gives them."""
         c = {}
         for line in self.call("get-colors").stdout.splitlines():
             name, _, val = line.strip().partition(" ")
             if re.fullmatch(r"#[0-9a-fA-F]{6}", val.strip()):
                 c[name] = val.strip()
-        bg, fg = c.get("background", "#000000"), c.get("foreground", "#ffffff")
-        band = mix(bg, fg, 0.16)
-        if style == "text":
-            word = (c.get("color11") or c.get("color3") or fg, band if mode == "both" else bg)
-        else:
-            word = (c.get("selection_foreground") or bg, c.get("selection_background") or fg)
-        self.call("set-colors", f"mark1_foreground={word[0]}", f"mark1_background={word[1]}",
-                  f"mark2_foreground={fg}", f"mark2_background={band}")
+        return c
+
+    def colours(self, theme, opts):
+        self.call("set-colors", *(f"{k}={v}" for k, v in palette(theme, opts).items()))
+
+
+def palette(theme, opts):
+    """The mark colours, drawn the way the extension draws its boxes: the
+    colour laid over the background at the strength for the word, at 45% of
+    it for the sentence, the word over the sentence in "both". kitty has no
+    transparency, so the layers are mixed here. Text keeps whichever of the
+    theme's two colours reads better on what is under it; in the "text"
+    style the word's text is the colour itself."""
+    bg, fg = theme.get("background", "#000000"), theme.get("foreground", "#ffffff")
+    color, a = opts["terminal_color"], opts["terminal_strength"] / 100
+    band = mix(bg, color, a * SENTENCE_SHARE)
+    under = band if opts["terminal_highlight"] == "both" else bg
+    word = mix(under, color, a)
+    word_ink = color if opts["terminal_style"] == "text" else ink(word, fg, bg)
+    return {"mark1_foreground": word_ink,
+            "mark1_background": under if opts["terminal_style"] == "text" else word,
+            "mark2_foreground": ink(band, fg, bg), "mark2_background": band}
 
 
 def mix(a, b, t):
@@ -303,6 +316,21 @@ def mix(a, b, t):
     x, y = int(a[1:], 16), int(b[1:], 16)
     return "#" + "".join(f"{round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t):02x}"
                          for s in (16, 8, 0))
+
+
+def luminance(c):
+    """WCAG relative luminance of #rrggbb."""
+    x = int(c[1:], 16)
+    lin = [(v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4)
+           for v in (((x >> s) & 255) / 255 for s in (16, 8, 0))]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def ink(under, *choices):
+    """The colour among `choices` with the most contrast on `under`."""
+    lu = luminance(under)
+    return max(choices, key=lambda c: (max(lu, luminance(c)) + 0.05)
+                                      / (min(lu, luminance(c)) + 0.05))
 
 
 def kitty_sockets():
@@ -377,7 +405,14 @@ def take_over():
         f.write(str(os.getpid()))
 
 
-def follow(k, server, mode):
+def stamp():
+    try:
+        return os.stat(paths.SETTINGS).st_mtime_ns
+    except OSError:
+        return None
+
+
+def follow(k, server, opts, theme):
     def get(path):
         try:
             with urllib.request.urlopen(server + path, timeout=1) as r:
@@ -389,7 +424,15 @@ def follow(k, server, mode):
     snap, cmap, cursor, idle, checked = [], [], 0, 0, 0.0
     started = time.monotonic()
     stats = Counter()
+    seen = stamp()
     while True:
+        if stamp() != seen:                  # changed in the widget: show it now
+            seen = stamp()
+            opts = ks.terminal_settings(ks.load_settings())
+            if opts["terminal_highlight"] == "off":
+                break
+            k.colours(theme, opts)
+            last_s = None                    # re-mark at once, in the new mode
         d = get("/now")
         if not d.get("active"):
             if utt is None and time.monotonic() - started > START_WAIT:
@@ -423,7 +466,7 @@ def follow(k, server, mode):
         spec = None
         if j is not None:
             ref = (lines, toks[j][1], s)
-            spec = marker(lines, toks, snap, s, j, mode)
+            spec = marker(lines, toks, snap, s, j, opts["terminal_highlight"])
         if spec != last:
             k.call("create-marker", *spec) if spec else k.call("remove-marker")
             last = spec
@@ -437,15 +480,14 @@ def follow(k, server, mode):
     if utt is not None:
         n = stats["marked"] + stats["missed"]
         log(f"read {utt}: {len(snap)} words, marked {stats['marked']} of {n} spoken, "
-            f"{stats['ms'] // max(1, n)} ms each, mode={mode}")
+            f"{stats['ms'] // max(1, n)} ms each, mode={opts['terminal_highlight']}")
 
 
 def main(argv):
     paths.prepare()
     server = argv[1] if len(argv) > 1 else "http://127.0.0.1:5111"
-    cfg = ks.load_settings()
-    mode, style = cfg["terminal_highlight"], cfg["terminal_style"]
-    if mode not in ("both", "word", "sentence"):
+    opts = ks.terminal_settings(ks.load_settings())
+    if opts["terminal_highlight"] == "off":
         return 0
     take_over()
     k = focused_window()
@@ -453,8 +495,9 @@ def main(argv):
         return 0
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
-        k.colours(mode, style)
-        follow(k, server, mode)
+        theme = k.theme()
+        k.colours(theme, opts)
+        follow(k, server, opts, theme)
     except (OSError, subprocess.TimeoutExpired) as e:
         log(f"kitty window {k.window}: {e}")      # closed mid-read, socket gone
     finally:

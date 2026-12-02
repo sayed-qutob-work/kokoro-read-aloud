@@ -138,9 +138,40 @@ class Chunks(unittest.TestCase):
 
 
 class Colours(unittest.TestCase):
+    DARK = {"background": "#13131d", "foreground": "#c8c8c8"}
+
+    def opts(self, **kw):
+        return kh.ks.terminal_settings(kw)
+
     def test_mix(self):
         self.assertEqual(kh.mix("#000000", "#ffffff", 0.5), "#808080")
         self.assertEqual(kh.mix("#13131d", "#c8c8c8", 0.0), "#13131d")
+
+    def test_layers_like_the_extension(self):
+        # the sentence at 45% of the strength; the word over it in "both"
+        p = kh.palette(self.DARK, self.opts(terminal_color="#3d5afe", terminal_strength=40))
+        band = kh.mix("#13131d", "#3d5afe", 0.4 * 0.45)
+        self.assertEqual(p["mark2_background"], band)
+        self.assertEqual(p["mark1_background"], kh.mix(band, "#3d5afe", 0.4))
+        self.assertEqual(p["mark1_foreground"], "#c8c8c8")   # light text on dark blue
+
+    def test_text_stays_readable_on_a_strong_light_colour(self):
+        p = kh.palette(self.DARK, self.opts(terminal_color="#ffd400", terminal_strength=70))
+        self.assertEqual(p["mark1_foreground"], "#13131d")   # dark text on yellow
+
+    def test_the_text_style_colours_the_letters(self):
+        p = kh.palette(self.DARK, self.opts(terminal_highlight="word", terminal_style="text",
+                                            terminal_color="#00c853"))
+        self.assertEqual((p["mark1_foreground"], p["mark1_background"]), ("#00c853", "#13131d"))
+
+    def test_bad_settings_fall_back_and_good_ones_are_cleaned(self):
+        o = self.opts(terminal_color="red", terminal_strength=500, terminal_style="bold")
+        self.assertEqual((o["terminal_color"], o["terminal_strength"], o["terminal_style"]),
+                         ("#3d5afe", 70, "background"))
+        self.assertEqual(kh.ks.check_terminal("terminal_color", "#ABCDEF"), "#abcdef")
+        for bad in ("nan", "inf", None):
+            with self.assertRaises(ValueError):
+                kh.ks.check_terminal("terminal_strength", bad)
 
 
 if __name__ == "__main__":

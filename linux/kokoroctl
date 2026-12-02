@@ -18,8 +18,9 @@ Usage:  kokoroctl <command>
                        change them live and save them; --no-save is for a
                        slider that is still being dragged
   set terminal_highlight=both|word|sentence|off terminal_style=background|text
+      terminal_color=#rrggbb terminal_strength=10..70
                        how kitty highlights a read (linux/kitty_highlight.py);
-                       saved, used from the next read
+                       saved, and a read in progress picks it up
   sample               read a sample sentence with the current settings
   log [setup]          follow server.log (or setup.log) in a terminal
   setup [--cpu|--cuda] [--background]
@@ -401,6 +402,7 @@ def settings_json(live=None):
     if live is None:
         live = api("/config")
     saved = ks.load_settings()
+    term = ks.terminal_settings(saved)
     src = live if live else saved
     model = float(src.get("model_speed") or ks.DEFAULTS["model_speed"])
     playback = float(src.get("playback_speed") or ks.DEFAULTS["playback_speed"])
@@ -423,24 +425,28 @@ def settings_json(live=None):
         "output": {"device": src.get("output_device"),
                    "name": live.get("output_device_name") if live else None},
         # kitty's highlighting: saved only, the server never has them
-        "terminal_highlight": saved["terminal_highlight"],
-        "terminal_style": saved["terminal_style"],
+        **term,
         "terminal_highlights": [{"value": v, "label": l} for v, l in ks.TERMINAL_HIGHLIGHTS],
         "terminal_styles": [{"value": v, "label": l} for v, l in ks.TERMINAL_STYLES],
+        # the swatches, plus a colour set by hand, so the widget shows it
+        "terminal_colors": [{"value": v, "label": l} for v, l in ks.TERMINAL_COLORS]
+                           + ([] if term["terminal_color"] in dict(ks.TERMINAL_COLORS)
+                              else [{"value": term["terminal_color"], "label": "Custom"}]),
+        "terminal_strength_min": ks.TERMINAL_STRENGTH[0],
+        "terminal_strength_max": ks.TERMINAL_STRENGTH[1],
+        "terminal_strength_step": ks.TERMINAL_STRENGTH[2],
     }
 
 
 def set_settings(args):
     """`set voice=NAME speed=X [--no-save]`: validate, apply live, save.
     Speed is the effective speed, split into model and playback the way the
-    Tk panel does, keeping the current model_speed. terminal_highlight and
-    terminal_style are only saved: kitty_highlight.py reads them at the
-    start of each read. Returns settings_json."""
+    Tk panel does, keeping the current model_speed. The terminal_* keys are
+    only saved: kitty_highlight.py reads them, and notices a change mid-read.
+    Returns settings_json."""
     save = "--no-save" not in args
     changes = {}
     saved_only = {}
-    choices = {"terminal_highlight": ks.TERMINAL_HIGHLIGHTS,
-               "terminal_style": ks.TERMINAL_STYLES}
     for a in (a for a in args if a != "--no-save"):
         key, sep, val = a.partition("=")
         if not sep:
@@ -456,15 +462,12 @@ def set_settings(args):
             except ValueError:
                 raise ValueError(f"speed must be a number, got {val!r}") from None
             changes["speed"] = max(ks.SPEED_MIN, min(ks.SPEED_MAX, speed))
-        elif key in choices:
-            allowed = [v for v, _ in choices[key]]
-            if val not in allowed:
-                raise ValueError(f"{key} must be one of: " + " ".join(allowed))
-            saved_only[key] = val
+        elif key.startswith("terminal_") and key in ks.DEFAULTS:
+            saved_only[key] = ks.check_terminal(key, val)
         else:
-            raise ValueError(f"cannot set {key!r} here: voice, speed, terminal_highlight "
-                             "and terminal_style can be; the rest is in the settings "
-                             "panel (kokoroctl settings)")
+            raise ValueError(f"cannot set {key!r} here: voice, speed and the terminal_* "
+                             "keys can be; the rest is in the settings panel "
+                             "(kokoroctl settings)")
     if not changes and not saved_only:
         raise ValueError("nothing to set: give voice=NAME and/or speed=X")
     live = api("/config")
