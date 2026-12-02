@@ -287,6 +287,8 @@ Item {
   // kitty's highlighting: saved for the next read, nothing live to change
   function setTerminalHighlight(mode) { queueSet(["terminal_highlight=" + mode]) }
   function setTerminalStyle(style) { queueSet(["terminal_style=" + style]) }
+  function setTerminalColor(color) { queueSet(["terminal_color=" + color]) }
+  function setTerminalStrength(percent) { queueSet(["terminal_strength=" + Math.round(percent)]) }
 
   // While dragging: apply live only (--no-save). On release: apply and save.
   function setSpeed(value, save) {
