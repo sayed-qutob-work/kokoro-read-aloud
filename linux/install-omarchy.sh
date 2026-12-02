@@ -24,6 +24,10 @@ ID="$(jq -r '.id // empty' "$ROOT/manifest.json")"
 # DEST is rm -rf'd below, so an empty id must never reach it
 [[ $ID =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "bad plugin id in $ROOT/manifest.json" >&2; exit 1; }
 DEST="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins/$ID"
+# A dotfiles manager may keep the plugin folder elsewhere and link it here:
+# deploy into the folder the link names, or the rm/mv below would replace
+# the link with a plain folder.
+[[ -L $DEST ]] && DEST="$(readlink -f -- "$DEST")"
 if [[ -d $DEST/.git ]]; then
   echo "note: replacing a git checkout of the plugin with a working-tree copy" >&2
 fi
