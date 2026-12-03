@@ -5341,6 +5341,45 @@ will also carry the five local commits (URL reading, Tk optional).
 
 ---
 
+### FIXED 2026-12-03 (not released): text could take minutes of CPU before it was read
+
+**The finding** (HANCORE-linux, #14997, 2026-12-03 18:48 UTC, reviewing
+`92dec7e`), Medium: "`tts_server.py:418–432` repeatedly rescans a URL
+while trimming delimiters. Reading long selected text can consume quadratic
+CPU before playback despite the clipboard byte limit."
+
+**Verified, and wider than reported.** `_url_end` recounted the URL's
+brackets for every character it trimmed: 256 KB of `)` after a URL took
+21 s, and 4× the length took 16× the time, so about 6 minutes at the 1 MiB
+read cap. A sweep of `split_atoms` (everything `/speak` does before the
+model) over 1 MiB of 35 hostile patterns found three more, each over 15 s:
+- **a long clause** (letters with no space or punctuation): every 240-char
+  cut re-weighed the whole rest (`wlen(c)`) and copied it (`c[cut:]`);
+- **blank lines**: the list-marker rule `^[\s>]*` let `\s` cross newlines,
+  so every line start scanned the rest of the text;
+- **a run of emoji or one other script**: `letters()` grew each run with
+  `+=` on a string held in a list, which CPython copies every time.
+
+**Change.** `_url_end` keeps each closer's excess over its opener as a
+running count (an opening bracket stops the trim, so only closers change).
+`split_atoms` weighs and slices only the next `CHUNK_CHARS + 1` characters,
+the most a cut can need since every character weighs at least 1. The
+list-marker indent is `(?:[^\S\n]|>)*`, one line only. `letters()` collects
+lists and joins them once.
+
+**Measured.**
+- All 35 patterns at 1 MiB: 0.15–0.7 s each. Chunking 1 and 4 MiB: 0.2 and
+  0.8 s (linear).
+- Same output as before: `_url_end` on 200,000 random URLs, `split_atoms`
+  on 3,000 random texts without list markers. With list markers, one
+  difference (59 of 3,000): a quote line holding only `>` right above a
+  list item kept its `>`, which the old rule's newline crossing dropped by
+  accident; a `>` above ordinary text was always kept. misaki gives `>` no
+  phonemes (measured), so nothing new is heard. A text of nothing but `>`
+  and list markers now gives `atoms=1`, not 0.
+- `tests/test_sanitize.py`: the four shapes at 1 MiB each, under 5 s
+  (0.2–0.4 s here); the old code did not finish within 90 s.
+
 ## 9. Accepted trade-offs (settled — reopen only with new information)
 
 - **Bottom caption strip — NARROWLY REOPENED 2026-07-22.** "No bottom
