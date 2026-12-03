@@ -331,22 +331,22 @@ def skip_unreadable(text):
     dropped = set()
 
     def letters(m):
-        groups = []                     # [script, chars, letter count]
+        groups = []                     # [script, [chars], letter count]
         for ch in m.group():
             cat = unicodedata.category(ch)
             if cat[0] == "M" and groups:
-                groups[-1][1] += ch     # a mark goes with its letter
+                groups[-1][1].append(ch)    # a mark goes with its letter
                 continue
             script = _script(ch) if cat[0] == "L" else None
             if groups and groups[-1][0] == script:
-                groups[-1][1] += ch
+                groups[-1][1].append(ch)    # += on a str in a list copies it: quadratic
                 groups[-1][2] += 1
             else:
-                groups.append([script, ch, 1])
+                groups.append([script, [ch], 1])
         out = []
         for script, chars, n in groups:
             if script in (None, "latin") or (script == "GREEK" and n == 1):
-                out.append(chars)
+                out.append("".join(chars))
             else:
                 dropped.add(script)
                 out.append(" ")
@@ -420,15 +420,17 @@ def _url_end(url):
     URL and the punctuation after it, which belongs to the sentence: "see
     https://x.com/a." ends a sentence. A closing bracket stays in the URL
     only if the URL opened it."""
+    # An opening bracket stops the trim, so only the closers' counts change:
+    # kept as a running count, since recounting per character was quadratic.
+    excess = {c: url.count(c) - url.count(o) for c, o in _CLOSES.items()}
     end = len(url)
     while end:
         c = url[end - 1]
-        if c in ".,;:!?*_~" or (
-                c in _CLOSES
-                and url.count(c, 0, end) > url.count(_CLOSES[c], 0, end)):
-            end -= 1
-        else:
+        if excess.get(c, 0) > 0:
+            excess[c] -= 1
+        elif c not in ".,;:!?*_~":
             break
+        end -= 1
     return url[:end], url[end:]
 
 
@@ -459,7 +461,9 @@ def sanitize(text):
     URLs go first: the inline-markdown rule below would split one at its
     underscores and tildes, leaving the halves to be read as words."""
     text = say_urls(text)
-    text = re.sub(r"^[\s>]*[-*+•●○▪‣]+\s+", " ", text, flags=re.M)  # list markers
+    # list markers; the indent must not cross a newline, which made every
+    # line start rescan the rest of the text (AUDIT 2026-12-03)
+    text = re.sub(r"^(?:[^\S\n]|>)*[-*+•●○▪‣]+\s+", " ", text, flags=re.M)
     text = re.sub(r"^#{1,6}\s+", " ", text, flags=re.M)             # md headers
     text = re.sub(r"[*_`~|]+", " ", text)                           # inline md, table pipes
     text = re.sub(r"[─-▟→←↑↓✔✖✅❌]", " ", text)           # box drawing, arrows
@@ -492,12 +496,22 @@ def split_atoms(text):
     for p in re.split(r"(?<=[.!?])\s+", text):
         for c in re.split(r"(?<=[,;:])\s+", p.strip()):
             c = c.strip()
-            while wlen(c) > CHUNK_CHARS:
-                cut = cut_point(c, windex(c, CHUNK_CHARS))
+            # Every char weighs >= 1, so a cut lies in the next CHUNK_CHARS + 1
+            # chars: weighing and slicing that window, never the whole rest,
+            # keeps a long clause linear (was quadratic, AUDIT 2026-12-03).
+            i = 0
+            while True:
+                w = c[i:i + CHUNK_CHARS + 1]
+                limit = windex(w, CHUNK_CHARS)
+                if limit == len(w):
+                    break
+                cut = cut_point(w, limit)
                 if cut <= 0:
-                    cut = windex(c, CHUNK_CHARS)
-                atoms.append(c[:cut].strip())
-                c = c[cut:].strip()
+                    cut = limit
+                atoms.append(w[:cut].strip())
+                i += cut
+                i += c.startswith(" ", i)   # what .strip() dropped: \s+ is one space by now
+            c = c[i:]
             if c:
                 atoms.append(c)
     return [a for a in atoms if _says_something(a)]

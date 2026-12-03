@@ -72,6 +72,30 @@ class UrlTests(unittest.TestCase):
         for text, want in cases.items():
             self.assertEqual(said(text), want, text)
 
+    def test_trim_keeps_only_brackets_the_url_opened(self):
+        cases = {
+            "x.com/a_(b))).": ("x.com/a_(b)", "))."),
+            "x.com/[a](b)]),": ("x.com/[a](b)", "]),"),
+            "x.com/a(b(c)).)": ("x.com/a(b(c))", ".)"),
+            "x.com/(a.": ("x.com/(a", "."),
+        }
+        for url, want in cases.items():
+            self.assertEqual(tts_server._url_end(url), want, url)
+
+    def test_long_selection_is_linear(self):
+        # each of these took 15 s to minutes at the 1 MiB read cap, and
+        # 0.2-0.4 s once linear (marketplace review, AUDIT 2026-12-03)
+        import time
+        n = 1 << 20
+        for name, text in {
+                "brackets after a URL": "see http://a.com/" + ")" * n + " end",
+                "one long clause": "abcdefgh" * (n // 8),
+                "blank lines": "\n" * n,
+                "a run of emoji": "\U0001F600" * n}.items():
+            start = time.monotonic()
+            tts_server.split_atoms(text)
+            self.assertLess(time.monotonic() - start, 5, name)
+
     def test_sentence_end_after_a_url_splits(self):
         # misaki took the full stop as part of the URL, so the two
         # sentences were read as one
