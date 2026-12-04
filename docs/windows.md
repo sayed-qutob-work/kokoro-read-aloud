@@ -71,8 +71,8 @@ Its toolbar button opens its settings (pin it from the puzzle-piece menu to
 keep it in view): highlight the **word**, the **sentence**, or **both**, the
 **colour**, its **strength** and its **size**. A preview shows the result,
 and changes apply to open pages at once, mid-read too. While a read is on,
-the page's own selection colour is turned off so the highlight shows; the
-selection comes back when the read ends.
+the page's selection is cleared so the highlight shows, and you can select
+the next text while it reads.
 
 Apart from this extension in Chromium and Zen, there is no in-place highlighter on
 Linux. UI Automation is a Windows API and Wayland has no equivalent, so other

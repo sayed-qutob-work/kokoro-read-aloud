@@ -4701,7 +4701,7 @@ titles and single initials never ends a sentence. This runs once per read,
 not per selection change, since it reads computed styles. "Both" draws the
 sentence at 45% of the word's strength, under the word.
 
-**The selection colour is off during a read.** The rendered pages showed the
+**The selection colour is off during a read** (replaced 2026-12-04: the selection is now cleared). The rendered pages showed the
 browser's blue selection under the new blue highlight, which hid the word.
 While a read is on, an adopted stylesheet sets
 `::selection{background-color:transparent}`. The selection itself stays and
@@ -5589,6 +5589,39 @@ lists and joins them once.
   and list markers now gives `atoms=1`, not 0.
 - `tests/test_sanitize.py`: the four shapes at 1 MiB each, under 5 s
   (0.2–0.4 s here); the old code did not finish within 90 s.
+
+### FIXED 2026-12-04 (extension 1.5, not yet signed): the next text could not be selected mid-read
+
+**The report** (user, Zen): while a read was going, selecting the next text
+did not work; the old selection came back when the read ended, and they did
+not want it kept at all. `read_aloud.log` shows it: during a read of 521
+characters (19:56:04) the hotkey found PRIMARY empty (19:56:17), then the old
+text again (19:56:25, `stale=1`).
+
+**Why** (from the code; the browser itself was not instrumented): 1.4 did not
+clear the selection during a read, it only made `::selection` transparent
+(2026-11-13). So a new selection was invisible until the read ended, and the
+old one was still there, unseen: a drag that starts inside a selection drags
+the text away instead of selecting. And `selectionchange` was ignored while
+active, so even a new selection that took was never the next read's snapshot;
+the relay, judging that read against the old text, refused the tab.
+
+**Now** (`content.js`):
+- when a read starts in a frame, that frame's selection is cleared
+  (`removeAllRanges()`); the snapshot holds its own Ranges, so the highlight
+  is unaffected. The `::selection` sheet is gone and nothing is restored.
+- a selection made mid-read becomes the snapshot at once and ends the
+  current read's highlight; the voice goes on, and the next hotkey read is
+  highlighted. Keeping both (old highlight until the new read starts) would
+  need the relay to say which text matched, more than
+  `active`/`text`/`words`/`word`, so it was not done.
+- an answer to a poll sent before the selection changed is dropped, or it
+  would clear the new selection.
+
+`node tests/test_extension.mjs`: three new cases run `content.js` in a vm
+with a stand-in page; the third fails with the guard removed (checked).
+**Not measured yet:** the fix in Zen itself (needs 1.5 signed, AUDIT
+2026-11-30).
 
 ### FIXED 2026-12-12 (not released): the hotkey checked the port, then sent on another connection, through any proxy
 
