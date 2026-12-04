@@ -5625,7 +5625,9 @@ the upload with a 403 until the account owner accepted the new Distribution
 Agreement at `addons.mozilla.org/…/developers/addon/api/key/`: if signing
 fails that way again, it needs the user, not a new key. The signed `.xpi`'s
 scripts are byte-identical to the commit (AMO only reformats
-`manifest.json`). **Not measured yet:** the fix in Zen itself.
+`manifest.json`). **Confirmed in Zen by the user** (1.5 installed from the
+signed `.xpi`, 2026-12-04): the next text can be selected mid-read and is
+read with its highlight.
 
 ### FIXED 2026-12-12 (not released): the hotkey checked the port, then sent on another connection, through any proxy
 
