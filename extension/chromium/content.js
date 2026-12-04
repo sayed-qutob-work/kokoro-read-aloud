@@ -9,6 +9,12 @@
 // The page's own elements are never moved or restyled, so it cannot break
 // page layout. Clears itself when speech ends.
 //
+// The selection is not kept: when a read starts here it is cleared (the
+// snapshot holds Ranges of its own), so the highlight is not drawn over the
+// selection colour, nothing comes back when the read ends, and the next text
+// can be selected while this one is read. Selecting it ends this read's
+// highlight; the voice goes on until the next read replaces it.
+//
 // The relay (background.js) answers only while the text being read is this
 // frame's selection, word for word, and this frame was let in: it held the
 // keyboard focus when the relay first judged its tab during the read. So
@@ -33,17 +39,6 @@ let inactivePolls = 0;
 
 let opts = Kokoro.settings();
 const painter = new Kokoro.Painter(document);
-
-// While a read is on, the page's selection colour is switched off: the
-// highlight is drawn over it, and a blue highlight on a blue selection hid
-// the word. The selection itself stays, and shows again when the read ends.
-const quiet = new CSSStyleSheet();
-quiet.replaceSync(
-  "::selection{background-color:transparent!important;color:currentcolor!important}");
-function selectionShown(shown) {
-  const rest = document.adoptedStyleSheets.filter((s) => s !== quiet);
-  document.adoptedStyleSheets = shown ? rest : [...rest, quiet];
-}
 
 function redraw() {
   if (current < 0 || current >= snap.length) painter.clear();
@@ -141,17 +136,24 @@ function holdsFocus() {
   return !(a && /^(iframe|frame|object|embed)$/.test(a.localName));
 }
 
+function stop() {
+  current = -1;
+  painter.clear();
+  active = false;
+  chunkKey = null;
+  cursor = 0; // re-reading the same selection starts over
+}
+
 document.addEventListener("selectionchange", () => {
-  if (active) return; // don't drop the snapshot mid-read
   const sel = document.getSelection();
   if (!sel || sel.isCollapsed || !sel.rangeCount) return;
   const ws = Kokoro.words(sel.getRangeAt(0));
-  if (ws.length) {
-    snap = ws;
-    selTexts = readTexts(sel.getRangeAt(0), sel.toString());
-    cursor = 0;
-    chunkKey = null;
-  }
+  if (!ws.length) return;
+  if (active) stop(); // a new selection mid-read is the next read
+  snap = ws;
+  selTexts = readTexts(sel.getRangeAt(0), sel.toString());
+  cursor = 0;
+  chunkKey = null;
 });
 
 // Align one chunk's spoken tokens to the snapshot. Tokens arrive in reading
@@ -185,13 +187,16 @@ function mark(idx) {
 
 async function poll() {
   if (!snap.length) { setTimeout(poll, IDLE_MS); return; }
+  const asked = selTexts;
   let d = null;
   try {
     d = await chrome.runtime.sendMessage(
-      { type: "now", selection: selTexts, focused: holdsFocus() });
+      { type: "now", selection: asked, focused: holdsFocus() });
   } catch {}
+  // An answer about a selection made before this one would clear the new one.
+  if (asked !== selTexts) d = null;
   if (d && d.active && snap.length) {
-    if (!active) selectionShown(false);
+    if (!active) document.getSelection()?.removeAllRanges();
     active = true;
     inactivePolls = 0;
     if (d.text !== chunkKey) { chunkKey = d.text; mapChunk(d.words); }
@@ -199,14 +204,7 @@ async function poll() {
     setTimeout(poll, ACTIVE_MS);
     return;
   }
-  if (active && ++inactivePolls >= 3) {
-    current = -1;
-    painter.clear();
-    selectionShown(true);
-    active = false;
-    chunkKey = null;
-    cursor = 0; // re-reading the same selection starts over
-  }
+  if (active && ++inactivePolls >= 3) stop();
   setTimeout(poll, active ? ACTIVE_MS : IDLE_MS);
 }
 

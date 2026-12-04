@@ -202,6 +202,97 @@ Object.assign(cases, {
   },
 });
 
+// The content script (content.js) in a vm with a stand-in page: it keeps no
+// selection, and the next text can be selected mid-read (AUDIT 2026-12-04).
+const contentSrc = readFileSync(
+  new URL("../extension/chromium/content.js", import.meta.url), "utf8");
+const NONE = { isCollapsed: true, rangeCount: 0 };
+function contentPage() {
+  const p = { sel: NONE, sent: [], answers: [], removed: 0 };
+  const ctx = vm.createContext({
+    Node: { ELEMENT_NODE: 1 },
+    Kokoro: {
+      settings: () => ({}), layers: () => [], norm: (w) => w,
+      words: (r) => r.text.split(" ").map((w) => ({ norm: w })),
+      Painter: class { draw() {} clear() {} },
+    },
+    document: {
+      getSelection: () => ({ ...p.sel, removeAllRanges() {
+        p.removed++;
+        p.sel = NONE;
+        p.onSel(); // as the browser does
+      } }),
+      addEventListener: (type, f) => { if (type === "selectionchange") p.onSel = f; },
+      hasFocus: () => true,
+      activeElement: null,
+    },
+    chrome: {
+      runtime: { sendMessage: (msg) => {
+        p.sent.push([...msg.selection]);
+        return new Promise((resolve) => p.answers.push(resolve));
+      } },
+      storage: { local: { get: () => new Promise(() => {}) },
+                 onChanged: { addListener() {} } },
+    },
+    addEventListener() {}, setTimeout() {}, requestAnimationFrame() {},
+  });
+  vm.runInContext(contentSrc, ctx);
+  p.select = (text) => {
+    const range = { text, commonAncestorContainer: { nodeType: 3 } };
+    p.sel = { isCollapsed: false, rangeCount: 1, getRangeAt: () => range,
+              toString: () => text };
+    p.onSel();
+  };
+  p.poll = () => vm.runInContext("poll()", ctx);
+  p.answer = async (d) => {
+    p.answers.shift()(d);
+    await new Promise((r) => setImmediate(r));
+  };
+  p.state = (name) => vm.runInContext(name, ctx);
+  return p;
+}
+const chunk = (text) => ({
+  active: true, text, word: 0,
+  words: text.split(" ").map((w, i) => [w, i * 0.2, i * 0.2 + 0.2]),
+});
+Object.assign(cases, {
+  "content: a read clears the selection, and nothing brings it back":
+    async () => {
+      const p = contentPage();
+      p.select("one two three");
+      p.poll(); await p.answer(chunk("one two three"));
+      assert.equal(p.removed, 1);
+      assert.equal(p.state("current"), 0); // the highlight still has its words
+      for (let i = 0; i < 3; i++) { p.poll(); await p.answer(IDLE); }
+      assert.equal(p.state("active"), false);
+      assert.equal(p.sel, NONE);
+    },
+  "content: a selection made mid-read is the next read's": async () => {
+    const p = contentPage();
+    p.select("one two three");
+    p.poll(); await p.answer(chunk("one two three"));
+    p.select("four five");
+    assert.equal(p.state("active"), false);
+    assert.equal(p.state("current"), -1); // this read's highlight is gone
+    p.poll();
+    assert.deepEqual(p.sent.at(-1), ["four five"]);
+    await p.answer(chunk("four five"));
+    assert.equal(p.state("current"), 0);
+    assert.equal(p.removed, 2);
+  },
+  "content: an answer about the old selection does not clear a new one":
+    async () => {
+      const p = contentPage();
+      p.select("one two three");
+      p.poll(); await p.answer(chunk("one two three"));
+      p.poll();               // asks about "one two three" ...
+      p.select("four five");  // ... and the next text is selected meanwhile
+      await p.answer(chunk("one two three"));
+      assert.equal(p.removed, 1);
+      assert.equal(p.sel.toString(), "four five");
+    },
+});
+
 let failed = 0;
 for (const [name, run] of Object.entries(cases)) {
   try {

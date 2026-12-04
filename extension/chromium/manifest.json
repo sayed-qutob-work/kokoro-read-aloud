@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kokoro Read-Aloud Highlighter",
-  "version": "1.4",
+  "version": "1.5",
   "description": "Highlights the word or sentence being spoken by the local Kokoro TTS server, in place on the page, Speechify-style.",
   "browser_specific_settings": {
     "gecko": {
