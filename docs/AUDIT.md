@@ -5590,7 +5590,7 @@ lists and joins them once.
 - `tests/test_sanitize.py`: the four shapes at 1 MiB each, under 5 s
   (0.2–0.4 s here); the old code did not finish within 90 s.
 
-### FIXED 2026-12-04 (extension 1.5, not yet signed): the next text could not be selected mid-read
+### FIXED 2026-12-04 (extension 1.5, signed unlisted): the next text could not be selected mid-read
 
 **The report** (user, Zen): while a read was going, selecting the next text
 did not work; the old selection came back when the read ended, and they did
@@ -5620,8 +5620,12 @@ the relay, judging that read against the old text, refused the tab.
 
 `node tests/test_extension.mjs`: three new cases run `content.js` in a vm
 with a stand-in page; the third fails with the guard removed (checked).
-**Not measured yet:** the fix in Zen itself (needs 1.5 signed, AUDIT
-2026-11-30).
+1.5 signed as unlisted the same day (approval ~5 min). AMO first refused
+the upload with a 403 until the account owner accepted the new Distribution
+Agreement at `addons.mozilla.org/…/developers/addon/api/key/`: if signing
+fails that way again, it needs the user, not a new key. The signed `.xpi`'s
+scripts are byte-identical to the commit (AMO only reformats
+`manifest.json`). **Not measured yet:** the fix in Zen itself.
 
 ### FIXED 2026-12-12 (not released): the hotkey checked the port, then sent on another connection, through any proxy
 
