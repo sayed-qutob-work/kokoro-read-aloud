@@ -43,6 +43,7 @@ shipped defaults.
 | `caption_*` | The [caption strip](#caption-strip) |
 | `terminal_highlight` | What kitty highlights during a read: `both` (the sentence, and the word in it), `word`, `sentence` or `off`. See [Highlighting in kitty](#highlighting-in-kitty) |
 | `terminal_style` | How the word shows in kitty: `background` (a box of the colour) or `text` (letters in the colour) |
+| `terminal_sentence_style` | How the sentence shows in kitty, the same two choices. Default `background` |
 | `terminal_color` | The highlight colour in kitty, any `#rrggbb`. Default `#3d5afe`, the extension's blue |
 | `terminal_strength` | How much of the colour is laid over the background, 10 to 70 (%). Default 35 |
 
@@ -149,16 +150,21 @@ recolours the characters itself, so the highlight stays on the text when it
 scrolls.
 
 Both use one colour, drawn the way the browser extension draws it. The word
-gets the colour laid over the background at the strength you choose. The
-sentence gets it at a bit under half that strength. The letters keep
-whichever of your theme's two colours reads better on top. With the word
-style "Coloured text", the word's letters take the colour instead.
+gets the colour laid over the background at the strength you choose, and so
+does the sentence when it is highlighted alone. Under a word it gets a bit
+under half that strength. The letters keep whichever of your theme's two
+colours reads better on top.
+
+The word and the sentence each have a style. "Background" is the box of
+colour above; "Coloured text" turns their letters the colour instead, on the
+terminal's own background. When both are "Coloured text", the word keeps a
+box, or it could not be told apart from its sentence.
 
 Choose them in the Omarchy bar panel, under "Highlight in kitty", or with
 kokoroctl:
 
 ```
-kokoroctl set terminal_highlight=both terminal_style=background terminal_color=#3d5afe terminal_strength=35
+kokoroctl set terminal_highlight=both terminal_style=background terminal_sentence_style=background terminal_color=#3d5afe terminal_strength=35
 ```
 
 You can also set them in `settings.json`. Any `#rrggbb` colour works: the

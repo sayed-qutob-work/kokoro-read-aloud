@@ -88,6 +88,7 @@ DEFAULTS = {
     # start of every read, never by the server.
     "terminal_highlight": "both",       # both | word | sentence | off
     "terminal_style": "background",     # background | text: how the word shows
+    "terminal_sentence_style": "background",  # background | text: how the sentence shows
     "terminal_color": "#3d5afe",        # any #rrggbb; the extension's default
     "terminal_strength": 35,            # % of the colour laid over the background
 }
@@ -106,7 +107,7 @@ TERMINAL_STRENGTH = (10, 70, 5)         # min, max, step: the extension's range
 def check_terminal(key, val):
     """A terminal_* setting made valid, or ValueError saying what is
     allowed. settings.json is hand-editable, so the highlighter checks too."""
-    if key in ("terminal_highlight", "terminal_style"):
+    if key in ("terminal_highlight", "terminal_style", "terminal_sentence_style"):
         allowed = [v for v, _ in (TERMINAL_HIGHLIGHTS if key == "terminal_highlight"
                                   else TERMINAL_STYLES)]
         if val not in allowed:
@@ -127,9 +128,10 @@ def check_terminal(key, val):
 
 
 def terminal_settings(d):
-    """The four terminal_* settings of `d`, each valid (a bad one is its default)."""
+    """The five terminal_* settings of `d`, each valid (a bad one is its default)."""
     out = {}
-    for key in ("terminal_highlight", "terminal_style", "terminal_color", "terminal_strength"):
+    for key in ("terminal_highlight", "terminal_style", "terminal_sentence_style",
+                "terminal_color", "terminal_strength"):
         try:
             out[key] = check_terminal(key, d.get(key, DEFAULTS[key]))
         except ValueError:

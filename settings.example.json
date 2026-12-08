@@ -12,6 +12,7 @@
   "caption_scroll": "continuous",
   "terminal_highlight": "both",
   "terminal_style": "background",
+  "terminal_sentence_style": "background",
   "terminal_color": "#3d5afe",
   "terminal_strength": 35
 }

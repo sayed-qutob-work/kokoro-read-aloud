@@ -55,7 +55,7 @@ POLL = 0.03          # s between /now polls while reading
 RECHECK = 0.25       # s: re-find the current word this often, to follow a scroll
 START_WAIT = 10.0    # s for the read to start sounding (a cold server is slow)
 GIVE_UP = 25         # words never found: the read is not in this window
-SENTENCE_SHARE = 0.45   # the sentence at 45% of the word's strength, as paint.js
+SENTENCE_SHARE = 0.45   # "both": the sentence at 45% of the word's strength, as paint.js
 
 WORD = re.compile(r"[^\W_][\w'’-]*")    # paint.js's WORD, so both agree on words
 LETTERS = re.compile(r"[A-Za-z]{3}")
@@ -295,20 +295,24 @@ class Kitty:
 
 def palette(theme, opts):
     """The mark colours, drawn the way the extension draws its boxes: the
-    colour laid over the background at the strength for the word, at 45% of
-    it for the sentence, the word over the sentence in "both". kitty has no
-    transparency, so the layers are mixed here. Text keeps whichever of the
-    theme's two colours reads better on what is under it; in the "text"
-    style the word's text is the colour itself."""
+    colour laid over the background at the strength, the sentence at 45% of
+    it under the word in "both". kitty has no transparency, so the layers are
+    mixed here. Text keeps whichever of the theme's two colours reads better
+    on what is under it. In the "text" style a part's letters are the colour
+    itself, on what is under it."""
     bg, fg = theme.get("background", "#000000"), theme.get("foreground", "#ffffff")
     color, a = opts["terminal_color"], opts["terminal_strength"] / 100
-    band = mix(bg, color, a * SENTENCE_SHARE)
-    under = band if opts["terminal_highlight"] == "both" else bg
-    word = mix(under, color, a)
-    word_ink = color if opts["terminal_style"] == "text" else ink(word, fg, bg)
-    return {"mark1_foreground": word_ink,
-            "mark1_background": under if opts["terminal_style"] == "text" else word,
-            "mark2_foreground": ink(band, fg, bg), "mark2_background": band}
+    both = opts["terminal_highlight"] == "both"
+    sentence_text = opts["terminal_sentence_style"] == "text"
+    band = bg if sentence_text else mix(bg, color, a * (SENTENCE_SHARE if both else 1))
+    under = band if both else bg
+    # coloured letters inside coloured letters can't be told apart: the word gets its box
+    word_text = opts["terminal_style"] == "text" and not (both and sentence_text)
+    word = under if word_text else mix(under, color, a)
+    return {"mark1_foreground": color if word_text else ink(word, fg, bg),
+            "mark1_background": word,
+            "mark2_foreground": color if sentence_text else ink(band, fg, bg),
+            "mark2_background": band}
 
 
 def mix(a, b, t):

@@ -55,9 +55,10 @@ Panel {
   readonly property int speedRow: 2
   readonly property int highlightRow: 3
   readonly property int highlightMenuRow: 4
-  readonly property int colorRow: 5
-  readonly property int strengthRow: 6
-  readonly property int firstActionRow: 7
+  readonly property int styleRow: 5
+  readonly property int colorRow: 6
+  readonly property int strengthRow: 7
+  readonly property int firstActionRow: 8
   property bool highlightOpen: false
   readonly property var terminalColors: (kokoro.settingsInfo || {}).terminal_colors || []
   readonly property bool settingsShown: kokoro.settingsInfo !== null && !kokoro.showSetup
@@ -121,8 +122,9 @@ Panel {
 
   function rowLength(r) {
     if (r === 0) return modes.length
-    if (r === voiceRow || r === speedRow || r === highlightRow || r === strengthRow) return 1
-    if (r === highlightMenuRow) return 2
+    if (r === voiceRow || r === speedRow || r === highlightRow || r === highlightMenuRow
+        || r === strengthRow) return 1
+    if (r === styleRow) return 2
     if (r === colorRow) return Math.max(1, terminalColors.length)
     return Math.min(2, actions.length - (r - firstActionRow) * 2)
   }
@@ -169,9 +171,10 @@ Panel {
     else if (cursorRow === voiceRow) voiceDropdown.open()
     else if (cursorRow === speedRow) kokoro.playSample()
     else if (cursorRow === highlightRow) highlightOpen = !highlightOpen
-    else if (cursorRow === highlightMenuRow) {
-      if (cursorCol === 0) highlightDropdown.open()
-      else if (styleDropdown.enabled) styleDropdown.open()
+    else if (cursorRow === highlightMenuRow) highlightDropdown.open()
+    else if (cursorRow === styleRow) {
+      var menu = cursorCol === 0 ? styleDropdown : sentenceStyleDropdown
+      if (menu.enabled) menu.open()
     }
     else if (cursorRow === colorRow) {
       if (terminalColors[cursorCol]) kokoro.setTerminalColor(terminalColors[cursorCol].value)
@@ -239,9 +242,10 @@ Panel {
     function voice(name: string): string { kokoro.setVoice(name); return "ok" }
     function speed(value: real): string { kokoro.setSpeed(value, true); return "ok" }
     function sample(): string { kokoro.playSample(); return "ok" }
-    // the two highlighting menus: both|word|sentence|off, background|text
+    // the highlighting menus: both|word|sentence|off, then background|text for each part
     function highlight(mode: string): string { kokoro.setTerminalHighlight(mode); return "ok" }
     function wordStyle(style: string): string { kokoro.setTerminalStyle(style); return "ok" }
+    function sentenceStyle(style: string): string { kokoro.setTerminalSentenceStyle(style); return "ok" }
     // #rrggbb, and 10..70 (% of the colour over the background)
     function highlightColor(color: string): string { kokoro.setTerminalColor(color); return "ok" }
     function highlightStrength(percent: real): string { kokoro.setTerminalStrength(percent); return "ok" }
@@ -843,6 +847,7 @@ Panel {
                 spacing: Style.space(10)
                 readonly property string mode: String(settingsRows.info.terminal_highlight || "both")
                 readonly property string style: String(settingsRows.info.terminal_style || "background")
+                readonly property string sentenceStyle: String(settingsRows.info.terminal_sentence_style || "background")
                 readonly property string color: String(settingsRows.info.terminal_color || "#3d5afe")
                 readonly property bool isOn: mode !== "off"
                 function labelOf(list, value) {
@@ -875,6 +880,20 @@ Panel {
                   }
                 }
 
+                Dropdown {
+                  id: highlightDropdown
+                  visible: root.highlightOpen
+                  width: parent.width
+                  label: "Highlight"
+                  fontFamily: root.fontFamily
+                  options: settingsRows.info.terminal_highlights || []
+                  value: kitty.mode
+                  hasCursor: root.cursorActive && root.cursorRow === root.highlightMenuRow
+                  onChanged: function(v) { kokoro.setTerminalHighlight(v) }
+                  onHovered: function(h) { if (h) root.hoverCursor(root.highlightMenuRow, 0) }
+                }
+
+                // each part's style: a box of the colour, or its letters in the colour
                 Row {
                   id: highlightMenus
                   visible: root.highlightOpen
@@ -883,30 +902,31 @@ Panel {
                   readonly property real cellWidth: (width - spacing) / 2
 
                   Dropdown {
-                    id: highlightDropdown
-                    width: highlightMenus.cellWidth
-                    label: "Highlight"
-                    fontFamily: root.fontFamily
-                    options: settingsRows.info.terminal_highlights || []
-                    value: kitty.mode
-                    hasCursor: root.cursorActive && root.cursorRow === root.highlightMenuRow && root.cursorCol === 0
-                    onChanged: function(v) { kokoro.setTerminalHighlight(v) }
-                    onHovered: function(h) { if (h) root.hoverCursor(root.highlightMenuRow, 0) }
-                  }
-
-                  Dropdown {
                     id: styleDropdown
                     width: highlightMenus.cellWidth
                     label: "Word style"
                     fontFamily: root.fontFamily
                     options: settingsRows.info.terminal_styles || []
                     value: kitty.style
-                    // the style is the word's: nothing to choose without one
                     enabled: kitty.mode === "both" || kitty.mode === "word"
                     opacity: enabled ? 1.0 : 0.4
-                    hasCursor: root.cursorActive && root.cursorRow === root.highlightMenuRow && root.cursorCol === 1
+                    hasCursor: root.cursorActive && root.cursorRow === root.styleRow && root.cursorCol === 0
                     onChanged: function(v) { kokoro.setTerminalStyle(v) }
-                    onHovered: function(h) { if (h) root.hoverCursor(root.highlightMenuRow, 1) }
+                    onHovered: function(h) { if (h) root.hoverCursor(root.styleRow, 0) }
+                  }
+
+                  Dropdown {
+                    id: sentenceStyleDropdown
+                    width: highlightMenus.cellWidth
+                    label: "Sentence style"
+                    fontFamily: root.fontFamily
+                    options: settingsRows.info.terminal_styles || []
+                    value: kitty.sentenceStyle
+                    enabled: kitty.mode === "both" || kitty.mode === "sentence"
+                    opacity: enabled ? 1.0 : 0.4
+                    hasCursor: root.cursorActive && root.cursorRow === root.styleRow && root.cursorCol === 1
+                    onChanged: function(v) { kokoro.setTerminalSentenceStyle(v) }
+                    onHovered: function(h) { if (h) root.hoverCursor(root.styleRow, 1) }
                   }
                 }
 

@@ -164,10 +164,33 @@ class Colours(unittest.TestCase):
                                             terminal_color="#00c853"))
         self.assertEqual((p["mark1_foreground"], p["mark1_background"]), ("#00c853", "#13131d"))
 
+    def test_the_sentence_alone_takes_the_full_strength(self):
+        # as paint.js: the 45% share is only for the sentence under a word
+        p = kh.palette(self.DARK, self.opts(terminal_highlight="sentence",
+                                            terminal_color="#00c853", terminal_strength=10))
+        self.assertEqual(p["mark2_background"], kh.mix("#13131d", "#00c853", 0.1))
+
+    def test_the_sentence_text_style_colours_its_letters(self):
+        for mode in ("sentence", "both"):
+            p = kh.palette(self.DARK, self.opts(terminal_highlight=mode,
+                                                terminal_sentence_style="text",
+                                                terminal_color="#00c853", terminal_strength=40))
+            self.assertEqual((p["mark2_foreground"], p["mark2_background"]),
+                             ("#00c853", "#13131d"), mode)
+
+    def test_a_text_word_in_a_text_sentence_gets_its_box(self):
+        # the same coloured letters in both could not be told apart
+        p = kh.palette(self.DARK, self.opts(terminal_sentence_style="text", terminal_style="text",
+                                            terminal_color="#3d5afe", terminal_strength=40))
+        self.assertEqual(p["mark1_background"], kh.mix("#13131d", "#3d5afe", 0.4))
+        self.assertEqual(p["mark1_foreground"], "#c8c8c8")
+
     def test_bad_settings_fall_back_and_good_ones_are_cleaned(self):
-        o = self.opts(terminal_color="red", terminal_strength=500, terminal_style="bold")
-        self.assertEqual((o["terminal_color"], o["terminal_strength"], o["terminal_style"]),
-                         ("#3d5afe", 70, "background"))
+        o = self.opts(terminal_color="red", terminal_strength=500, terminal_style="bold",
+                      terminal_sentence_style="italic")
+        self.assertEqual((o["terminal_color"], o["terminal_strength"], o["terminal_style"],
+                          o["terminal_sentence_style"]),
+                         ("#3d5afe", 70, "background", "background"))
         self.assertEqual(kh.ks.check_terminal("terminal_color", "#ABCDEF"), "#abcdef")
         for bad in ("nan", "inf", None):
             with self.assertRaises(ValueError):

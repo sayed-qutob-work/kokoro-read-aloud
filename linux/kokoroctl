@@ -18,7 +18,7 @@ Usage:  kokoroctl <command>
                        change them live and save them; --no-save is for a
                        slider that is still being dragged
   set terminal_highlight=both|word|sentence|off terminal_style=background|text
-      terminal_color=#rrggbb terminal_strength=10..70
+      terminal_sentence_style=background|text terminal_color=#rrggbb terminal_strength=10..70
                        how kitty highlights a read (linux/kitty_highlight.py);
                        saved, and a read in progress picks it up
   sample               read a sample sentence with the current settings
