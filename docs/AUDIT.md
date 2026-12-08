@@ -5629,6 +5629,46 @@ scripts are byte-identical to the commit (AMO only reformats
 signed `.xpi`, 2026-12-04): the next text can be selected mid-read and is
 read with its highlight.
 
+### CHANGED 2026-12-08: kitty's sentence has its own style, and its full strength alone
+
+**The user's report:** "the terminal no longer highlights", especially in
+Claude Code. They mostly read with the whole sentence's text coloured, and
+"suddenly I can't".
+
+**What the log and the live colours showed** (not a guess):
+- `kitty-highlight.log`: every read was still marked (20:30: 5 of 6 words).
+- The settings, saved 2026-12-07 17:51 from the widget: `sentence`, the
+  `text` style, `#00c853` green, strength **10**.
+- The style was the word's only, so in "Sentence" mode it coloured no
+  letters: the sentence only ever had a band.
+- That band was at 45% of the strength even with no word over it, so 4.5%
+  green. `get-colors` read `mark2_background #1d2630` on `#1e1e2e`.
+- `paint.js` draws a sentence alone at the full strength. The 45% is only
+  for the sentence under a word, so kitty disagreed with it.
+
+**The change:**
+- New key `terminal_sentence_style`, `background` | `text` (default
+  `background`, so nothing changes for anyone who doesn't set it).
+- `text` = the sentence's letters in the colour, on the terminal background.
+- A sentence alone takes the full strength, as `paint.js` does.
+- In "both" with the two styles `text`, the word gets its box with the
+  contrasting letters: coloured letters inside coloured letters can't be
+  told apart.
+- Widget: "Highlight" now fills its own row (4), with "Word style" and
+  "Sentence style" side by side under it (5). Swatches moved to row 6,
+  strength to 7. Each style is greyed out when its part isn't marked.
+- IPC `sentenceStyle`; kokoroctl accepts the key.
+
+**Verified:**
+- unit tests: the sentence alone at full strength, sentence text, text in
+  text, bad values;
+- `kokoroctl set terminal_sentence_style=bold` is refused;
+- the shell restarted with no QML error from the plugin;
+- the widget's IPC `sentenceStyle` answered and wrote `settings.json`, so
+  the new QML is the loaded one.
+
+Not yet seen in kitty or in the opened panel.
+
 ### FIXED 2026-12-12 (not released): the hotkey checked the port, then sent on another connection, through any proxy
 
 **The finding** (HANCORE-linux, #14997, reviewing `4d8ccb4`), Medium: "the
