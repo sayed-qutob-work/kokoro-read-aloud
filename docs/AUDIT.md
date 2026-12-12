@@ -5380,6 +5380,73 @@ lists and joins them once.
 - `tests/test_sanitize.py`: the four shapes at 1 MiB each, under 5 s
   (0.2–0.4 s here); the old code did not finish within 90 s.
 
+### FIXED 2026-12-12 (not released): the hotkey checked the port, then sent on another connection, through any proxy
+
+**The finding** (HANCORE-linux, #14997, reviewing `4d8ccb4`), Medium: "the
+URL-trimming fix is confirmed. Read-aloud checks the listening account
+before opening a separate request, so it can still send selected text to a
+different peer or an environment proxy. Please verify the connected
+loopback peer before sending the selection and disable proxies on that
+route." (`read_aloud.sh:201–235`). It was written as an **edit** of the
+reviewer's 2026-12-03 18:48 comment, at 23:11, after our 20:11 reply; an
+edit sends no notification, so it went unanswered and the request was
+closed as not planned on 2026-12-12 02:42 UTC after seven days.
+
+**Mechanism.** The 2026-11-14 fix listed the port's listeners in
+`/proc/net/tcp`, then curl opened its own connection. Two holes:
+- between the two, our server could end and another account bind the port
+  (the gap that entry already named as left);
+- curl honours `http_proxy`/`HTTPS_PROXY`/`ALL_PROXY`, so with a proxy in
+  the environment the selection went to the proxy, never to the server.
+
+**Measured before** (`HEAD:read_aloud.sh`, stand-in `wl-paste` returning
+"The code is four eight two one", `http_proxy` = a listener on another
+port): the proxy received `POST http://127.0.0.1:<port>/speak` with
+`{"text": "The code is four eight two one"}`; our server received nothing.
+
+**Change.**
+- New `loopback.py` (stdlib, system Python). `post()` connects to
+  127.0.0.1, looks up the uid of the server's end of **that** connection
+  (sock_diag, `/proc/net/tcp` as fallback: the two lookups moved here from
+  `tts_server.py`, which now imports them), and sends on the same socket
+  only if it is ours. `http.client`, so no proxy is ever consulted.
+- Exit 3 = another uid, 4 = the kernel does not say: nothing sent, the old
+  notifications. `localhost` is connected as 127.0.0.1 (it may resolve to
+  `::1`, which another account could hold) with `Host: localhost:<port>`
+  kept. Other hosts are refused (2): the server answers only 127.0.0.1.
+- `read_aloud.sh` pipes the JSON to it instead of curl; `port_owners` and
+  the `/proc/net/tcp` precheck are gone. `/stop` (no text) keeps curl with
+  `--noproxy '*'`.
+- Another account's listener now sees a connection (we must connect to ask
+  whose it is) but not one byte.
+
+**Measured after.**
+- The same proxy run: the proxy received nothing; the server got the text.
+- One lookup right after `connect()` finds our server's end every time:
+  0 misses in 20,000 (lookup 0.014 ms median), 0 in 50,000, and 0 in
+  20,000 with all 12 cores busy (p99 1.7 ms). A first run showed 10 misses
+  in 20,000 as uid 0, but that test's server closed each connection at
+  once; a closed socket has no owner. With a server that keeps the
+  connection open, as Flask does, none. So there is no retry.
+- The live server (old code still running) took `/stop` through
+  `loopback.py`, via 127.0.0.1 and via `localhost` with a dead proxy set.
+
+**Tests.** `tests/test_loopback.py`: our server gets the body and the
+answer, `Host` kept for `localhost`, a proxy in the environment is never
+contacted, 300 sends in a row never refused, nothing listening = 1, a
+non-127.0.0.1 URL = 2, and another account's listener (`unshare
+--map-auto`, uid 100000) = 3 and **0 bytes received**.
+`tests/test_read_aloud.py` `Sending`: the real script, with a proxy set,
+reaches our server and not the proxy; against the old script it fails
+(server got `[]`). `tests/test_server.py`: the hotkey's squatter test now
+allows an empty connection and still forbids any byte. All suites pass.
+
+**Not changed.** The Python clients (`kokoroctl`, `tray.py`, `overlay.py`)
+use `urllib`, which also honours an environment proxy for 127.0.0.1
+(measured: `proxy_bypass("127.0.0.1")` is False with `http_proxy` set and no
+`no_proxy`). The caption strip GETs `/now`, the text being read. The
+reviewer named only the hotkey's route.
+
 ## 9. Accepted trade-offs (settled — reopen only with new information)
 
 - **Bottom caption strip — NARROWLY REOPENED 2026-07-22.** "No bottom

@@ -13,9 +13,14 @@ An owner can stream for ever or never finish. Before, wl-paste read until
 the owner closed the pipe, into a shell variable, and the watcher's drain
 waited just as long.
 
+`Sending` is the exception: a server of ours takes the POST, with a proxy
+in the environment (AUDIT 2026-12-12). Another account's listener is
+tests/test_server.py's OtherAccountTests.
+
 READ_ALOUD=<path> runs the same tests against another copy.
 """
 
+import json
 import os
 import re
 import signal
@@ -24,12 +29,16 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
 import unittest
+from http.server import ThreadingHTTPServer
 
 sys.dont_write_bytecode = True     # on Linux nothing may be written next to the code
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.environ.get("READ_ALOUD") or os.path.join(ROOT, "read_aloud.sh")
 LIMIT = 15        # seconds before a run counts as never ending
+
+from test_loopback import Recorder  # noqa: E402
 
 FAKES = {
     "wl-paste": r"""#!/bin/bash
@@ -59,7 +68,7 @@ def free_port():
         return s.getsockname()[1]
 
 
-class ReadAloud(unittest.TestCase):
+class Harness(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = self.tmp.name
@@ -100,6 +109,8 @@ class ReadAloud(unittest.TestCase):
         with open(self.log) as f:
             return next(line for line in f if " try=0 " in line)
 
+
+class ReadAloud(Harness):
     def test_ordinary_read(self):
         took = self.run_script("selection", FAKE_WL="text")
         line = self.read_line()
@@ -132,6 +143,47 @@ class ReadAloud(unittest.TestCase):
         with open(os.path.join(self.dir, "kokoro-read-aloud", "primary-owner")) as f:
             self.assertTrue(re.match(r"55d1c0 \d+$", f.read().strip()))
         self.assertLess(took, 3)
+
+
+class Sending(Harness):
+    """Where the text goes: only to a server of ours, never via a proxy."""
+
+    def setUp(self):
+        super().setUp()
+        self.proxy = socket.create_server(("127.0.0.1", 0))
+        self.proxy.setblocking(False)
+        self.addCleanup(self.proxy.close)
+        url = f"http://127.0.0.1:{self.proxy.getsockname()[1]}"
+        for k in ("http_proxy", "HTTP_PROXY", "all_proxy", "ALL_PROXY"):
+            self.env[k] = url
+        self.env.update(no_proxy="", NO_PROXY="")
+
+    def proxy_untouched(self):
+        with self.assertRaises(BlockingIOError):
+            self.proxy.accept()
+
+    def notes(self):
+        try:
+            with open(os.path.join(self.dir, "notes")) as f:
+                return f.read()
+        except FileNotFoundError:
+            return ""
+
+    def test_our_server_gets_the_text(self):
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Recorder)
+        srv.got = []
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        port = srv.server_address[1]
+        self.run_script("clipboard", FAKE_WL="text",
+                        KOKORO_SERVER=f"http://127.0.0.1:{port}")
+        self.assertEqual([(path, host, json.loads(body)) for path, host, body in srv.got],
+                         [("/speak", f"127.0.0.1:{port}", {"text": "Hello there"})])
+        with open(self.log) as f:
+            self.assertIn("SPOKE len=11", f.read())
+        self.assertEqual(self.notes(), "")
+        self.proxy_untouched()
 
 
 if __name__ == "__main__":

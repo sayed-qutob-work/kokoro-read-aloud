@@ -348,7 +348,10 @@ both ends now ask it.
   too.
 - **The hotkey** checks who listens on the port before it sends anything.
   If it is another account, or nobody, nothing is sent, and a notification
-  says why.
+  says why. *Since 2026-12-12* it checks the connection it sends on instead:
+  a check before connecting left a moment in which another account could
+  take the port. And it no longer goes through a proxy set in the
+  environment, which received the whole text.
 
 Measured again: the other account's read got `403 refused: another account
 (uid 100000)`, and its listener received nothing, over IPv4 and over IPv6.

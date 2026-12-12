@@ -405,6 +405,7 @@ class OtherAccountTests(unittest.TestCase):
         os.makedirs(os.path.join(d, "linux"))
         os.makedirs(os.path.join(d, "bin"))
         shutil.copy(os.path.join(ROOT, "read_aloud.sh"), d)
+        shutil.copy(os.path.join(ROOT, "loopback.py"), d)
         with open(os.path.join(d, "linux", "xselection.py"), "w") as f:
             f.write(f"import sys\nsys.stdout.write({self.TEXT!r})\n")
         with open(os.path.join(d, "bin", "notify-send"), "w") as f:
@@ -437,7 +438,9 @@ class OtherAccountTests(unittest.TestCase):
         got = squatter.stdout.read()
         squatter.stdout.close()
         self.assertEqual(rc, 1)
-        self.assertNotIn("GOT", got)
+        # loopback.py connects to learn whose the other end is, then closes:
+        # the squatter may see a connection, never a byte (AUDIT 2026-12-12)
+        self.assertEqual(got.replace("GOT b''\n", ""), "")
         self.assertIn("Another account", notes)
 
     def test_hotkey_reads_with_own_server(self):
