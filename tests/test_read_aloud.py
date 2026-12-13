@@ -59,6 +59,7 @@ esac
     "notify-send": '#!/bin/bash\nprintf "%s|" "$@" >>"$FAKE_DIR/notes"; echo >>"$FAKE_DIR/notes"\n',
     "systemctl": "#!/bin/bash\nexit 1\n",
     "hyprctl": '#!/bin/bash\necho "Window 55d1c0 -> kitty:"\n',
+    "pgrep": "#!/bin/bash\nexit 1\n",      # no kitty: no highlighter after a read
 }
 
 

@@ -5730,11 +5730,12 @@ reaches our server and not the proxy; against the old script it fails
 (server got `[]`). `tests/test_server.py`: the hotkey's squatter test now
 allows an empty connection and still forbids any byte. All suites pass.
 
-**Not changed.** The Python clients (`kokoroctl`, `tray.py`, `overlay.py`)
-use `urllib`, which also honours an environment proxy for 127.0.0.1
-(measured: `proxy_bypass("127.0.0.1")` is False with `http_proxy` set and no
-`no_proxy`). The caption strip GETs `/now`, the text being read. The
-reviewer named only the hotkey's route.
+**Not changed.** The Python clients (`kokoroctl`, `tray.py`, `overlay.py`,
+`linux/kitty_highlight.py`) use `urllib`, which also honours an environment
+proxy for 127.0.0.1 (measured: `proxy_bypass("127.0.0.1")` is False with
+`http_proxy` set and no `no_proxy`). The caption strip and kitty's
+highlighter GET `/now` and `/utterance`, the text being read. The reviewer
+named only the hotkey's route.
 
 ## 9. Accepted trade-offs (settled — reopen only with new information)
 
