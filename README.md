@@ -118,30 +118,21 @@ what happens.
 </details>
 
 <details>
-<summary><b>Windows 11</b> (retested 2026-10-19 in a VM, without a GPU)</summary>
+<summary><b>Windows 11</b> (tested 2026-12-14 in a VM, without a GPU)</summary>
 
-You need [Python 3.12](https://www.python.org/downloads/) (exactly 3.12),
-[AutoHotkey v2](https://www.autohotkey.com/) and the
-[Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe), which
-the GPU build's torch needs and a fresh Windows lacks
-(`winget install Microsoft.VCRedist.2015+.x64`).
-
-In PowerShell or Command Prompt:
+Open PowerShell (Start, type `PowerShell`, Enter) and paste:
 
 ```powershell
-git clone https://github.com/sayed-qutob-work/kokoro-read-aloud.git
-cd kokoro-read-aloud
-py -3.12 -m venv env
-env\Scripts\python.exe -m pip install -r requirements-cuda.txt
-env\Scripts\python.exe tts_server.py
+irm https://raw.githubusercontent.com/sayed-qutob-work/kokoro-read-aloud/main/windows/setup.ps1 | iex
 ```
 
-Without an NVIDIA GPU, install `requirements.txt` instead of
-`requirements-cuda.txt`.
-
-When it prints `ready on http://127.0.0.1:5111`, start
-`read_aloud.ahk`. To start everything at login, put a shortcut to
-`start_tts.vbs` in `shell:startup`.
+It installs everything in `%LOCALAPPDATA%\kokoro-read-aloud`: Python 3.12,
+the voice (the GPU build if there is an NVIDIA card, about 4 GB; otherwise
+the CPU build, about 0.2 GB), AutoHotkey v2, and the Visual C++ runtime if it
+is missing, the one step for which Windows asks permission. Then it starts
+Kokoro with Windows and reads a test sentence. Running it again updates
+it; Settings > Apps removes it. If Smart App Control is on, it blocks parts
+of the voice: setup checks for that and says how to turn it off.
 
 </details>
 

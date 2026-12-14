@@ -144,6 +144,41 @@ background; `kokoroctl log setup` shows its output.
 
 ## Windows
 
+### One step
+
+> Tested on 2026-12-14 in a Windows 11 VM without a GPU: install, a re-run
+> over it, the hotkey with highlighting in Notepad, and uninstall. The GPU
+> build through setup is not tested yet.
+
+Open PowerShell (Start, type `PowerShell`, Enter) and paste:
+
+```powershell
+irm https://raw.githubusercontent.com/sayed-qutob-work/kokoro-read-aloud/main/windows/setup.ps1 | iex
+```
+
+`windows/setup.ps1` then:
+1. stops if Smart App Control is on (it blocks unsigned compiled parts of
+   the voice's packages), and warns if it is in evaluation mode;
+2. installs the Visual C++ runtime if it is missing, after checking that the
+   download is signed by Microsoft. This is the only step that asks for
+   permission;
+3. gets uv, pinned and checked against its SHA-256;
+4. copies the latest code from GitHub to `%LOCALAPPDATA%\kokoro-read-aloud`;
+5. installs Python 3.12 and the packages from `uv.lock` into `env\`: the GPU
+   build if Windows reports an NVIDIA card, otherwise the CPU build;
+6. fetches the pinned model files (`model_files.py fetch`), so the server
+   never goes online;
+7. installs AutoHotkey v2 per-user, pinned and checked, unless one is
+   already installed;
+8. adds a Start menu and a Startup shortcut to `start_tts.vbs`, an entry in
+   Settings > Apps, then starts Kokoro and reads a test sentence.
+
+Python, uv and its cache stay inside that folder (about 0.8 GB with the CPU
+build), and nothing is added to `PATH`. Running the line again updates the
+code and repairs the install; your settings and the model files stay.
+
+### By hand
+
 > Retested on 2026-10-19 on a fresh Windows 11, in a VM without a GPU.
 > The GPU path was last tested in mid-August 2026.
 
@@ -200,7 +235,8 @@ Things to know:
   on Linux, and on Windows on 2026-10-19.
 - **`requirements.txt` is the CPU build:** Paradee-8M alone, with no torch.
   The server downloads Paradee's 8 MB on its first start if `model_files.py
-  fetch` has not. Paradee has not been tested on Windows yet.
+  fetch` has not. Paradee runs on Windows too (tested 2026-12-14 in a VM:
+  25x real time).
 - **PowerShell traps:** use `py -3.12 -m venv`, not `python -m venv`, and
   `env\Scripts\python.exe -m pip`, never a bare `pip`.
 
@@ -219,8 +255,8 @@ installs any new packages and restarts the server on the new code.
 
 **Fedora:** `git pull`, then `kokoroctl setup`.
 
-**Windows:** `git pull`, run the same `pip install -r` again, then restart
-the server.
+**Windows:** run the setup line again. Installed by hand: `git pull`, run
+the same `pip install -r` again, then restart the server.
 
 ## Removing
 
@@ -234,7 +270,10 @@ omarchy plugin remove io.github.sayed-qutob-work.kokoro-read-aloud
 **Fedora:** `kokoroctl uninstall`, delete the hotkeys you bound in GNOME
 Settings, then delete the folder.
 
-**Windows:**
+**Windows:** Settings > Apps > Installed apps > Kokoro read-aloud >
+Uninstall. It removes the folder (settings included), the shortcuts, and
+AutoHotkey if setup installed it; the Visual C++ runtime stays, since other
+programs use it. Installed by hand:
 1. Remove the model from Hugging Face's cache. It is shared with other apps,
    so it is not inside the folder:
    `env\Scripts\hf.exe cache rm model/hexgrad/Kokoro-82M -y`.

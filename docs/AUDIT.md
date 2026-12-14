@@ -5737,6 +5737,33 @@ proxy for 127.0.0.1 (measured: `proxy_bypass("127.0.0.1")` is False with
 highlighter GET `/now` and `/utterance`, the text being read. The reviewer
 named only the hotkey's route.
 
+### ADDED 2026-12-14: one-step Windows setup (`windows/setup.ps1`)
+
+Tested in the Windows 11 Pro VM (build 26200, KVM, no GPU, Smart App
+Control in evaluation mode), with a zip of the working tree (`KOKORO_ZIP`)
+and the script run as `irm | iex` runs it (`Get-Content -Raw | iex`):
+- **Run 1** (old AutoHotkey and VC++ runtime present): installed in 152 s,
+  the server answered about 45 s after `start_tts.vbs`. CPU build:
+  **Paradee on Windows, `measured_rt` 25.5**, 45-59x RT per chunk. Sizes:
+  `env\` 0.36 GB, `.uv\` 0.40 GB (Measure-Object counts hardlinks twice),
+  `models\` 0.01 GB.
+- **Run 2** (machine-wide AutoHotkey and the VC++ runtime removed first):
+  VC++ downloaded, signature valid, installed through one UAC prompt (both
+  registry views then `Installed=1`); AutoHotkey from the pinned zip,
+  started per-user by `start_tts.vbs`; the re-run over the existing
+  install took 15 s.
+- **Hotkey**, pressed inside Windows (Ctrl+Alt+R typed on the Omarchy host
+  goes to the host's own Kokoro): first sound 54 ms after the hotkey,
+  Notepad painted 13/13 words. The user saw the highlight.
+- **Uninstall** from Settings > Apps: no folder, AutoHotkey, Apps entry or
+  shortcuts left.
+
+Found on the way: the runtime is now listed as "Microsoft Visual C++ v14
+Redistributable (x64)", not "2015-2022". `AutoHotkey64.exe` 2.0.34 is
+**NotSigned**; its pinned zip's SHA-256 is the one on the GitHub release and
+matches autohotkey.com's. Not tested: the GPU build through setup, and Smart
+App Control fully on (setup stops before installing anything).
+
 ## 9. Accepted trade-offs (settled — reopen only with new information)
 
 - **Bottom caption strip — NARROWLY REOPENED 2026-07-22.** "No bottom
